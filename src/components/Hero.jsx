@@ -155,44 +155,14 @@ export default function Hero() {
         </div>
       </div>
 
-      {/* Floating Minecraft blocks (CSS) */}
-      <FloatingBlock
-        refCb={(el) => (layersRef.current[1] = el)}
-        depth="1.2"
-        className="left-[6%] top-[25%]"
-        size={56}
-        type="grass"
-      />
-      <FloatingBlock
-        refCb={(el) => (layersRef.current[2] = el)}
-        depth="0.8"
-        className="right-[8%] top-[55%]"
-        size={40}
-        type="dirt"
-      />
-      <FloatingBlock
-        refCb={(el) => (layersRef.current[3] = el)}
-        depth="1.5"
-        className="left-[12%] bottom-[16%]"
-        size={34}
-        type="stone"
-      />
-      <FloatingBlock
-        refCb={(el) => (layersRef.current[4] = el)}
-        depth="1"
-        className="right-[18%] bottom-[20%]"
-        size={28}
-        type="diamond"
-      />
-
       {/* 3D Minecraft block: Lazy-loaded after paint on desktop, CSS block on mobile */}
       <div className="hero-3d-block absolute right-[4%] top-10 sm:top-12 md:top-1/2 md:-translate-y-1/2 w-24 h-24 sm:w-36 sm:h-36 md:w-56 md:h-56 lg:w-64 lg:h-64 pointer-events-none z-0 opacity-80 flex items-center justify-center">
         {canLoad3DBlock ? (
-          <Suspense fallback={<FloatingBlock size={56} type="grass" />}>
+          <Suspense fallback={<FloatingBlock size={56} />}>
             <MinecraftBlock3D className="w-full h-full" />
           </Suspense>
         ) : (
-          <FloatingBlock size={48} type="grass" />
+          <FloatingBlock size={48} />
         )}
       </div>
 
@@ -268,31 +238,21 @@ export default function Hero() {
   );
 }
 
-function FloatingBlock({ refCb, depth, className = "", size = 40, type = "grass" }) {
-  const palettes = {
-    grass: { top: "#5D8A3A", side: "#8B5A2B" },
-    dirt: { top: "#8B5A2B", side: "#5c3a1c" },
-    stone: { top: "#8A8A8A", side: "#5f5f5f" },
-    diamond: { top: "#5EEAD4", side: "#2b8f80" },
-  };
-  const c = palettes[type] || palettes.grass;
-
+function FloatingBlock({ size = 40 }) {
   return (
     <div
-      ref={refCb}
-      data-depth={depth}
-      className={`hero-block ${className} animate-float pointer-events-none`}
+      className="hero-block relative animate-float pointer-events-none"
       style={{
         width: size,
         height: size,
-        background: c.top,
+        background: "#5D8A3A",
         boxShadow: `0 0 0 2px #000, ${size * 0.18}px ${size * 0.18}px 0 0 rgba(0,0,0,0.55)`,
         imageRendering: "pixelated",
       }}
     >
       <div
         className="absolute bottom-0 left-0 right-0"
-        style={{ height: "30%", background: c.side, boxShadow: "0 -2px 0 0 #000" }}
+        style={{ height: "30%", background: "#8B5A2B", boxShadow: "0 -2px 0 0 #000" }}
       />
     </div>
   );
