@@ -2,19 +2,10 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 
 /**
- * A rotating 3D Minecraft-style grass block, rendered with Three.js.
- * Flat-color faces + black edge outlines keep it looking like pixel-art
- * blocky Minecraft rather than a smooth-shaded 3D render.
- *
- * Beyond the base spin, this now has:
- *  - smooth inertia-based rotation toward the mouse (no snapping)
- *  - a slow "breathing" scale pulse so it never looks frozen
- *  - a handful of tiny orbiting shard-particles (like floating mined
- *    resources) circling the block at a lazy pace
- *  - a click-to-mine moment: click/tap the block and it does a quick
- *    "hit" squash + a burst of pixel shards, like breaking a block
- *
- * Usage: <MinecraftBlock3D className="w-64 h-64" />
+ * Rotating 3D Minecraft-style grass block rendered with Three.js.
+ * Preserves the crisp pixel-art aesthetic while adding soft ambient/key/rim
+ * lighting, subtle contact + projected shadows, smooth frame-rate-independent
+ * floating & rotation, and subtle orbiting diamond shards.
  */
 export default function MinecraftBlock3D({ className = "", interactive = true }) {
   const mountRef = useRef(null);
@@ -25,111 +16,180 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-    const width = mount.clientWidth || 260;
-    const height = mount.clientHeight || 260;
+    const width = mount.clientWidth || 208;
+    const height = mount.clientHeight || 208;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 100);
-    camera.position.set(2.4, 2, 3.2);
-    camera.lookAt(0, 0, 0);
+    const camera = new THREE.PerspectiveCamera(34, width / height, 0.1, 100);
+    camera.position.set(2.8, 2.1, 3.6);
+    camera.lookAt(0, -0.08, 0);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: "high-performance",
+    });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
 
-    // Flat colors, no lighting dependency — crisp blocky Minecraft look
-    const grassTop = 0x5d8a3a;
-    const dirtSide = 0x8b5a2b;
-    const dirtBottom = 0x5c3a1c;
+    // ---- Realistic ambient + hemisphere + key + emerald rim lighting ----
+    const ambientLight = new THREE.AmbientLight(0xd9f5e8, 0.72);
+    scene.add(ambientLight);
 
+    const hemiLight = new THREE.HemisphereLight(0xc2f5e2, 0x152018, 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(4, 6, 4);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(512, 512);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 16;
+    const d = 2.6;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.001;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0x34d399, 2.2, 10, 1.5);
+    rimLight.position.set(-2.6, 0.9, -2.4);
+    scene.add(rimLight);
+
+    // ---- Crisp procedural pixel-art Minecraft textures ----
+    const grassTopTex = createPixelTexture("top");
+    const grassSideTex = createPixelTexture("side");
+    const dirtBottomTex = createPixelTexture("bottom");
+
+    const matOpts = { roughness: 0.86, metalness: 0.04 };
     const materials = [
-      new THREE.MeshBasicMaterial({ color: dirtSide }),   // +x
-      new THREE.MeshBasicMaterial({ color: dirtSide }),   // -x
-      new THREE.MeshBasicMaterial({ color: grassTop }),   // +y (top)
-      new THREE.MeshBasicMaterial({ color: dirtBottom }), // -y (bottom)
-      new THREE.MeshBasicMaterial({ color: dirtSide }),   // +z
-      new THREE.MeshBasicMaterial({ color: dirtSide }),   // -z
+      new THREE.MeshStandardMaterial({ map: grassSideTex, ...matOpts }), // +x
+      new THREE.MeshStandardMaterial({ map: grassSideTex, ...matOpts }), // -x
+      new THREE.MeshStandardMaterial({ map: grassTopTex, ...matOpts }),  // +y
+      new THREE.MeshStandardMaterial({ map: dirtBottomTex, ...matOpts }),// -y
+      new THREE.MeshStandardMaterial({ map: grassSideTex, ...matOpts }), // +z
+      new THREE.MeshStandardMaterial({ map: grassSideTex, ...matOpts }), // -z
     ];
 
-    const geometry = new THREE.BoxGeometry(1.6, 1.6, 1.6);
+    const geometry = new THREE.BoxGeometry(1.45, 1.45, 1.45);
     const cube = new THREE.Mesh(geometry, materials);
+    cube.castShadow = true;
+    cube.receiveShadow = false;
     scene.add(cube);
 
-    // black pixel-art edge outline, like the CSS blocks elsewhere on the site
+    // Crisp black pixel-art edge outline
     const edgesGeo = new THREE.EdgesGeometry(geometry);
-    const edgeLines = new THREE.LineSegments(
-      edgesGeo,
-      new THREE.LineBasicMaterial({ color: 0x000000 })
-    );
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0x050806,
+      transparent: true,
+      opacity: 0.85,
+    });
+    const edgeLines = new THREE.LineSegments(edgesGeo, edgeMat);
     cube.add(edgeLines);
 
-    // faint emerald glow shell to tie into the site's accent color
-    const glowGeo = new THREE.BoxGeometry(1.72, 1.72, 1.72);
+    // Very subtle emerald aura shell tying the block to the portfolio palette
+    const glowGeo = new THREE.BoxGeometry(1.56, 1.56, 1.56);
     const glowMat = new THREE.MeshBasicMaterial({
       color: 0x34d399,
       transparent: true,
-      opacity: 0.06,
+      opacity: 0.035,
+      depthWrite: false,
     });
-    const glowCube = new THREE.Mesh(glowGeo, glowMat);
-    cube.add(glowCube);
+    cube.add(new THREE.Mesh(glowGeo, glowMat));
 
-    // ---- orbiting shard particles: small blocky bits lazily circling
-    // the cube, like resources floating around a Minecraft block ----
-    const shardPalette = [0x34d399, 0x5eead4, 0x8a8a8a];
-    const shardGeo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
+    // ---- Soft grounded contact shadow + real projected ShadowMaterial ----
+    const contactShadowGeo = new THREE.PlaneGeometry(2.5, 2.5);
+    const contactShadowTex = createSoftShadowTexture();
+    const contactShadowMat = new THREE.MeshBasicMaterial({
+      map: contactShadowTex,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    const contactShadow = new THREE.Mesh(contactShadowGeo, contactShadowMat);
+    contactShadow.rotation.x = -Math.PI / 2;
+    contactShadow.position.y = -1.28;
+    scene.add(contactShadow);
+
+    const projectedShadowGeo = new THREE.PlaneGeometry(4.5, 4.5);
+    const projectedShadowMat = new THREE.ShadowMaterial({ opacity: 0.24 });
+    const projectedShadow = new THREE.Mesh(projectedShadowGeo, projectedShadowMat);
+    projectedShadow.rotation.x = -Math.PI / 2;
+    projectedShadow.position.y = -1.27;
+    projectedShadow.receiveShadow = true;
+    scene.add(projectedShadow);
+
+    // ---- Subtle orbiting diamond particles ----
+    const shardPalette = [0x5eead4, 0x34d399, 0xa7f3ee, 0x5eead4];
+    const shardGeo = new THREE.BoxGeometry(0.11, 0.11, 0.11);
+    const shardEdgesGeo = new THREE.EdgesGeometry(shardGeo);
+    const shardEdgeMat = new THREE.LineBasicMaterial({
+      color: 0x050806,
+      transparent: true,
+      opacity: 0.55,
+    });
+
     const orbitShards = reduced
       ? []
-      : Array.from({ length: 5 }, (_, i) => {
-          const mat = new THREE.MeshBasicMaterial({
+      : Array.from({ length: 4 }, (_, i) => {
+          const mat = new THREE.MeshStandardMaterial({
             color: shardPalette[i % shardPalette.length],
+            emissive: 0x34d399,
+            emissiveIntensity: 0.35,
+            roughness: 0.3,
+            metalness: 0.2,
             transparent: true,
-            opacity: 0.85,
+            opacity: 0.72,
           });
           const mesh = new THREE.Mesh(shardGeo, mat);
-          const edge = new THREE.LineSegments(
-            new THREE.EdgesGeometry(shardGeo),
-            new THREE.LineBasicMaterial({ color: 0x000000 })
-          );
-          mesh.add(edge);
+          mesh.add(new THREE.LineSegments(shardEdgesGeo, shardEdgeMat));
           scene.add(mesh);
           return {
             mesh,
-            radius: 1.5 + Math.random() * 0.6,
-            speed: 0.25 + Math.random() * 0.2,
-            angle: (Math.PI * 2 * i) / 5,
-            tilt: (Math.random() - 0.5) * 1.2,
-            bob: Math.random() * Math.PI * 2,
+            radius: 1.48 + (i % 2) * 0.28,
+            speed: 0.28 + i * 0.055,
+            angle: (Math.PI * 2 * i) / 4 + 0.4,
+            tilt: ((i % 2 === 0 ? 1 : -1) * 0.32),
+            bob: i * 1.45,
           };
         });
 
-    // ---- click-to-mine burst particles: spawned on demand, animated
-    // with simple velocity + gravity + fade, then cleaned up ----
+    // ---- Click-to-mine burst particles ----
     const burstPool = [];
     function spawnBurst() {
-      const colors = [grassTop, dirtSide, 0x5eead4, 0x34d399];
-      for (let i = 0; i < 10; i++) {
+      const colors = [0x5d8a3a, 0x8b5a2b, 0x5eead4, 0x34d399];
+      for (let i = 0; i < 8; i++) {
         const mat = new THREE.MeshBasicMaterial({
           color: colors[i % colors.length],
           transparent: true,
-          opacity: 1,
+          opacity: 0.95,
         });
         const mesh = new THREE.Mesh(shardGeo, mat);
-        mesh.position.set(0, 0, 0);
-        const angle = Math.random() * Math.PI * 2;
-        const upward = 0.6 + Math.random() * 1.2;
-        const outward = 0.8 + Math.random() * 1;
+        mesh.position.set(0, cube.position.y, 0);
+        const angle = (Math.PI * 2 * i) / 8 + Math.random() * 0.35;
+        const upward = 0.8 + Math.random() * 1.1;
+        const outward = 0.9 + Math.random() * 0.9;
         scene.add(mesh);
         burstPool.push({
           mesh,
-          velocity: new THREE.Vector3(Math.cos(angle) * outward, upward, Math.sin(angle) * outward),
+          velocity: new THREE.Vector3(
+            Math.cos(angle) * outward,
+            upward,
+            Math.sin(angle) * outward
+          ),
           age: 0,
         });
       }
     }
 
-    let hitSquash = 0; // 0..1, decays after a click for a quick "impact" feel
-
+    let hitSquash = 0;
     function onClick() {
       if (!interactive || reduced) return;
       hitSquash = 1;
@@ -137,65 +197,86 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     }
     if (interactive) mount.addEventListener("pointerdown", onClick);
 
-    let frameId;
     let mouseX = 0;
     let mouseY = 0;
-    let targetRotY = 0;
-    let targetRotX = 0.15;
-    let curRotY = 0;
-    let curRotX = 0.15;
-
     function onMouseMove(e) {
-      const rect = mount.getBoundingClientRect();
-      mouseX = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-      mouseY = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+      mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
     }
-    window.addEventListener("mousemove", onMouseMove);
+    if (!reduced) {
+      window.addEventListener("mousemove", onMouseMove, { passive: true });
+    }
 
+    // Initial resting orientation
+    let baseRotY = 0.45;
+    let curRotX = 0.14;
+    let curRotYOffset = 0;
+    cube.rotation.set(curRotX, baseRotY, 0);
+
+    // Render single crisp static frame for prefers-reduced-motion
+    if (reduced) {
+      renderer.render(scene, camera);
+    }
+
+    let frameId;
+    let isPaused = false;
+    let lastTime = 0;
     const clock = new THREE.Clock();
 
     function animate() {
+      if (isPaused) return;
       const t = clock.getElapsedTime();
-      const dt = Math.min(clock.getDelta(), 0.05);
+      const dt = Math.min(t - lastTime, 0.05);
+      lastTime = t;
 
-      // continuous spin + smooth inertia toward mouse tilt, instead of
-      // snapping straight to the target rotation
-      curRotY += 0.006;
-      targetRotY = curRotY;
-      targetRotX = 0.15 + mouseY * 0.15;
-      curRotX += (targetRotX - curRotX) * 0.08;
-      cube.rotation.y = curRotY;
+      // Smooth frame-rate-independent rotation + gentle mouse tilt inertia
+      baseRotY += dt * 0.34;
+      const targetRotX = 0.14 + mouseY * 0.14;
+      const targetRotYOffset = mouseX * 0.22;
+      const ease = 1 - Math.exp(-dt * 4.5);
+      curRotX += (targetRotX - curRotX) * ease;
+      curRotYOffset += (targetRotYOffset - curRotYOffset) * ease;
       cube.rotation.x = curRotX;
+      cube.rotation.y = baseRotY + curRotYOffset;
+      cube.rotation.z = Math.sin(t * 0.7) * 0.025;
 
-      // idle breathing scale + gentle bob, plus a quick squash on click
-      hitSquash *= 0.9;
-      const breathe = reduced ? 1 : 1 + Math.sin(t * 1.4) * 0.015;
-      const squash = 1 - hitSquash * 0.12;
-      cube.scale.set(breathe * (1 + hitSquash * 0.08), breathe * squash, breathe * (1 + hitSquash * 0.08));
-      cube.position.y = Math.sin(t * 1.2) * 0.08;
+      // Smooth floating bob + gentle breathing scale + click squash
+      const bob = Math.sin(t * 1.15) * 0.1;
+      cube.position.y = bob;
 
-      // orbiting shards
+      hitSquash *= Math.pow(0.08, dt);
+      const breathe = 1 + Math.sin(t * 1.5) * 0.015;
+      const squashY = 1 - hitSquash * 0.12;
+      const stretchXZ = 1 + hitSquash * 0.07;
+      cube.scale.set(breathe * stretchXZ, breathe * squashY, breathe * stretchXZ);
+
+      // Dynamic shadow breathes smoothly with cube height
+      const shadowScale = 1 - bob * 0.75;
+      contactShadow.scale.set(shadowScale, shadowScale, 1);
+      contactShadowMat.opacity = 0.42 - bob * 0.85;
+
+      // Subtle orbiting diamond particles (fixed dt so they actually glide smoothly)
       orbitShards.forEach((s) => {
         s.angle += s.speed * dt;
         s.mesh.position.set(
           Math.cos(s.angle) * s.radius,
-          cube.position.y + Math.sin(t * 0.8 + s.bob) * 0.15 + s.tilt * 0.3,
+          bob + Math.sin(t * 0.9 + s.bob) * 0.14 + Math.sin(s.angle) * s.tilt,
           Math.sin(s.angle) * s.radius
         );
-        s.mesh.rotation.x += 0.02;
-        s.mesh.rotation.y += 0.015;
+        s.mesh.rotation.x += dt * 0.75;
+        s.mesh.rotation.y += dt * 0.95;
       });
 
-      // click burst: simple physics + fade, remove once faded out
+      // Click burst particles
       for (let i = burstPool.length - 1; i >= 0; i--) {
         const p = burstPool[i];
         p.age += dt;
-        p.velocity.y -= dt * 2.2; // gravity
+        p.velocity.y -= dt * 2.5;
         p.mesh.position.addScaledVector(p.velocity, dt);
-        p.mesh.rotation.x += dt * 4;
-        p.mesh.rotation.y += dt * 3;
-        p.mesh.material.opacity = Math.max(0, 1 - p.age / 0.7);
-        if (p.age > 0.7) {
+        p.mesh.rotation.x += dt * 4.5;
+        p.mesh.rotation.y += dt * 3.5;
+        p.mesh.material.opacity = Math.max(0, 1 - p.age / 0.65);
+        if (p.age > 0.65) {
           scene.remove(p.mesh);
           p.mesh.material.dispose();
           burstPool.splice(i, 1);
@@ -205,7 +286,23 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
       renderer.render(scene, camera);
       frameId = requestAnimationFrame(animate);
     }
-    animate();
+
+    function onVisibilityChange() {
+      if (reduced) return;
+      if (document.hidden) {
+        isPaused = true;
+        cancelAnimationFrame(frameId);
+      } else {
+        isPaused = false;
+        lastTime = clock.getElapsedTime();
+        frameId = requestAnimationFrame(animate);
+      }
+    }
+
+    if (!reduced) {
+      document.addEventListener("visibilitychange", onVisibilityChange);
+      frameId = requestAnimationFrame(animate);
+    }
 
     function handleResize() {
       const w = mount.clientWidth;
@@ -214,22 +311,35 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
+      if (reduced) renderer.render(scene, camera);
     }
     const resizeObserver = new ResizeObserver(handleResize);
     resizeObserver.observe(mount);
 
     return () => {
       cancelAnimationFrame(frameId);
-      window.removeEventListener("mousemove", onMouseMove);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      if (!reduced) window.removeEventListener("mousemove", onMouseMove);
       if (interactive) mount.removeEventListener("pointerdown", onClick);
       resizeObserver.disconnect();
 
       geometry.dispose();
       edgesGeo.dispose();
+      edgeMat.dispose();
       glowGeo.dispose();
-      materials.forEach((m) => m.dispose());
       glowMat.dispose();
+      contactShadowGeo.dispose();
+      contactShadowMat.dispose();
+      contactShadowTex.dispose();
+      projectedShadowGeo.dispose();
+      projectedShadowMat.dispose();
+      grassTopTex.dispose();
+      grassSideTex.dispose();
+      dirtBottomTex.dispose();
+      materials.forEach((m) => m.dispose());
       shardGeo.dispose();
+      shardEdgesGeo.dispose();
+      shardEdgeMat.dispose();
 
       orbitShards.forEach((s) => {
         s.mesh.material.dispose();
@@ -253,6 +363,76 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
       className={className}
       style={interactive ? { cursor: "pointer" } : undefined}
       title={interactive ? "Click to mine" : undefined}
+      aria-hidden="true"
     />
   );
+}
+
+/** Deterministic pseudo-random pixel hash for crisp Minecraft block textures */
+function hashPixel(x, y, seed) {
+  const n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+  return n - Math.floor(n);
+}
+
+function createPixelTexture(face) {
+  const size = 16;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  const grassShades = ["#4F7F32", "#5D8A3A", "#689B42", "#47742D"];
+  const dirtShades = ["#734922", "#8B5A2B", "#6A421F", "#946233"];
+
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const r = hashPixel(x, y, face === "top" ? 1 : face === "side" ? 2 : 3);
+      if (face === "top") {
+        ctx.fillStyle = grassShades[Math.floor(r * grassShades.length)];
+      } else if (face === "bottom") {
+        ctx.fillStyle = dirtShades[Math.floor(r * dirtShades.length)];
+      } else {
+        // Side face: crisp grass cap with uneven pixel overhang over dirt
+        const overhang = 3 + Math.floor(hashPixel(x, 0, 9) * 3);
+        ctx.fillStyle =
+          y < overhang
+            ? grassShades[Math.floor(r * grassShades.length)]
+            : dirtShades[Math.floor(r * dirtShades.length)];
+      }
+      ctx.fillRect(x, y, 1, 1);
+    }
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+function createSoftShadowTexture() {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+
+  const grad = ctx.createRadialGradient(
+    size / 2,
+    size / 2,
+    size * 0.06,
+    size / 2,
+    size / 2,
+    size * 0.48
+  );
+  grad.addColorStop(0, "rgba(0, 0, 0, 0.72)");
+  grad.addColorStop(0.45, "rgba(10, 32, 22, 0.34)");
+  grad.addColorStop(0.75, "rgba(52, 211, 153, 0.06)");
+  grad.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+
+  const texture = new THREE.CanvasTexture(canvas);
+  return texture;
 }

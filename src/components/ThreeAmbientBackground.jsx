@@ -34,11 +34,16 @@ export default function ThreeAmbientBackground() {
 
     const isSmallScreen = width < 640;
 
-    const PALETTE = [0x34d399, 0x5eead4, 0xffffff, 0x5d8a3a];
-    const COUNT = isSmallScreen ? 36 : 60;
+    const PALETTE = [0x34d399, 0x5eead4, 0x5d8a3a, 0xa7f3ee];
+    const COUNT = isSmallScreen ? 24 : 42;
 
-    const geometry = new THREE.BoxGeometry(0.6, 0.6, 0.6);
+    const geometry = new THREE.BoxGeometry(0.55, 0.55, 0.55);
     const edges = new THREE.EdgesGeometry(geometry);
+    const edgeMat = new THREE.LineBasicMaterial({
+      color: 0x000000,
+      transparent: true,
+      opacity: 0.18,
+    });
 
     const group = new THREE.Group();
     const shards = [];
@@ -48,15 +53,12 @@ export default function ThreeAmbientBackground() {
       const mat = new THREE.MeshBasicMaterial({
         color,
         transparent: true,
-        opacity: 0.4 + Math.random() * 0.25,
+        opacity: 0.22 + Math.random() * 0.2,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
       const mesh = new THREE.Mesh(geometry, mat);
-      const line = new THREE.LineSegments(
-        edges,
-        new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2 })
-      );
+      const line = new THREE.LineSegments(edges, edgeMat);
       mesh.add(line);
 
       mesh.position.set(
@@ -83,11 +85,13 @@ export default function ThreeAmbientBackground() {
 
     let mouseX = 0;
     let mouseY = 0;
+    let smoothMouseX = 0;
+    let smoothMouseY = 0;
     function onMouseMove(e) {
       mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
       mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
     }
-    window.addEventListener("mousemove", onMouseMove);
+    window.addEventListener("mousemove", onMouseMove, { passive: true });
 
     // gentle scroll-linked depth: as the page scrolls, drift the whole
     // field very slightly so it doesn't feel static-pasted-on
@@ -99,8 +103,10 @@ export default function ThreeAmbientBackground() {
 
     const clock = new THREE.Clock();
     let frameId;
+    let isPaused = false;
 
     function animate() {
+      if (isPaused) return;
       const t = clock.getElapsedTime();
 
       shards.forEach((s) => {
@@ -109,14 +115,27 @@ export default function ThreeAmbientBackground() {
         s.mesh.rotation.y += s.rotSpeed * 0.015;
       });
 
-      group.rotation.y = mouseX * 0.05;
-      group.rotation.x = mouseY * 0.03;
+      smoothMouseX += (mouseX - smoothMouseX) * 0.05;
+      smoothMouseY += (mouseY - smoothMouseY) * 0.05;
+      group.rotation.y = smoothMouseX * 0.06;
+      group.rotation.x = smoothMouseY * 0.035;
       const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
       group.position.y = (scrollY / maxScroll) * 30 - 15;
 
       renderer.render(scene, camera);
       frameId = requestAnimationFrame(animate);
     }
+
+    function onVisibilityChange() {
+      if (document.hidden) {
+        isPaused = true;
+        cancelAnimationFrame(frameId);
+      } else {
+        isPaused = false;
+        frameId = requestAnimationFrame(animate);
+      }
+    }
+    document.addEventListener("visibilitychange", onVisibilityChange);
     animate();
 
     function handleResize() {
@@ -132,12 +151,14 @@ export default function ThreeAmbientBackground() {
 
     return () => {
       cancelAnimationFrame(frameId);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("mousemove", onMouseMove);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", handleResize);
       window.removeEventListener("orientationchange", handleResize);
       geometry.dispose();
       edges.dispose();
+      edgeMat.dispose();
       shards.forEach((s) => s.mesh.material.dispose());
       renderer.dispose();
       if (mount.contains(renderer.domElement)) {

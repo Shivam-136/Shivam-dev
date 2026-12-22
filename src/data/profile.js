@@ -16,10 +16,9 @@ const rawProfile = {
   tagline:
     "I build high-performance, full-stack web applications and AI-powered tools for modern startups and teams.",
   aboutLines: [
-    "I am a Full Stack Developer specializing in the MERN stack (MongoDB, Express.js, React, Node.js) with a passion for clean UI engineering and robust backend systems.",
-    "I engineer web applications end-to-end — from database modeling and secure RESTful API architecture to responsive, accessible client interfaces.",
-    "Driven by modern technology, I also integrate real-time AI and speech recognition models into practical user-facing applications.",
-    "My focus is on writing maintainable code that scales, delivers measurable impact, and respects the end user's attention.",
+    "I'm a Full Stack Developer focused on MERN stack development, building fast, maintainable web applications with React.js, Next.js, Node.js, and Express.js.",
+    "On the backend, I design clean REST APIs, model MongoDB databases, and implement secure authentication and authorization workflows — from JWT sessions to protected routes.",
+    "I also work on AI application integration to turn conversational and voice models into practical products, backed by consistent practice in Java and Data Structures & Algorithms.",
   ],
   photoUrl: "/avatar-placeholder.webp", // Replace with /photo.jpg or your headshot
   github: SITE_CONFIG.github,
@@ -34,10 +33,17 @@ const rawProjects = [
   {
     id: "nexa",
     title: "Nexa AI Voice Assistant",
+    categories: ["fullstack", "backend", "ai"],
     problemStatement:
       "Traditional web applications lack hands-free accessibility and natural conversational voice feedback.",
     role: "Full Stack Developer",
     tech: ["React", "Node.js", "Express", "MongoDB", "Tailwind CSS", "GSAP"],
+    features: [
+      "Real-time speech recognition with conversational AI responses",
+      "Hands-free voice accessibility and natural feedback",
+      "Secure JWT authentication",
+      "Interactive audio visualization",
+    ],
     keyResult: showPlaceholders
       ? "Engineered real-time speech recognition with conversational AI responses and secure authentication [ADD REAL RESULT HERE: e.g. tested with 200+ speech queries, sub-1.2s round-trip response]."
       : "Engineered real-time speech recognition with conversational AI responses, secure JWT authentication, and interactive audio visualization.",
@@ -49,10 +55,16 @@ const rawProjects = [
   {
     id: "soundscapes",
     title: "Soundscapes Audio Platform",
+    categories: ["frontend"],
     problemStatement:
       "Creators and remote workers need a lightweight, responsive audio studio to mix ambient rooms and stream custom audio live.",
     role: "Frontend Engineer",
     tech: ["HTML5", "CSS3", "JavaScript", "Web Audio API"],
+    features: [
+      "Interactive soundboard and multi-channel room mixer",
+      "Zero-dependency low-latency audio playback using Web Audio API",
+      "Lightweight, responsive browser-based audio studio",
+    ],
     keyResult: showPlaceholders
       ? "Engineered an interactive soundboard and room mixer with zero-dependency low-latency audio playback [ADD REAL RESULT HERE: e.g. sub-50ms playback latency across 12 simultaneous audio tracks]."
       : "Engineered an interactive soundboard and multi-channel room mixer with zero-dependency low-latency audio playback.",
@@ -64,10 +76,16 @@ const rawProjects = [
   {
     id: "sketchflow",
     title: "SketchFlow",
+    categories: ["fullstack", "backend"],
     problemStatement:
       "Modern teams and creators need an intuitive digital workspace for real-time visual collaboration, ideation, and flexible freehand drawing.",
     role: "Full Stack Developer",
     tech: ["React", "HTML5 Canvas", "Node.js", "Express", "Tailwind CSS", "WebSockets"],
+    features: [
+      "Interactive HTML5 Canvas with smooth stroke rendering",
+      "Responsive freehand drawing and ideation tools",
+      "Real-time visual collaboration powered by WebSockets",
+    ],
     keyResult:
       "Engineered an interactive digital canvas with smooth stroke rendering, responsive drawing tools, and real-time collaboration features.",
     live: "https://sketchflow-by-shivam.vercel.app/",
@@ -78,10 +96,12 @@ const rawProjects = [
   {
     id: "project-four",
     title: "[ADD PROJECT 4 TITLE: e.g., DevTask SaaS / Full Stack MERN App]",
+    categories: ["fullstack", "backend"],
     problemStatement:
       "[ADD ONE-LINE PROBLEM STATEMENT: e.g., Developers and teams struggle to manage sprint tasks across distributed workspaces.]",
     role: "Full Stack Developer",
     tech: ["React", "Node.js", "MongoDB", "Express", "Tailwind CSS"],
+    features: [],
     keyResult:
       "[ADD REAL RESULT HERE: e.g., Built end-to-end CRUD with JWT auth, reducing task update sync latency by 40%].",
     live: "",
@@ -97,6 +117,7 @@ export const skillCategories = [
     categoryKey: "frontend",
     skills: [
       "React",
+      "Next.js",
       "JavaScript (ES6+)",
       "TypeScript",
       "Tailwind CSS",
@@ -155,6 +176,8 @@ export const skillCategories = [
       "LLM / Conversational AI",
       "Prompt Engineering",
       "AI Interface Design",
+      "Java",
+      "Data Structures & Algorithms",
     ],
   },
 ];
@@ -163,8 +186,25 @@ export const allSkillsList = skillCategories.flatMap((c) => c.skills);
 
 const rawExperienceEducation = [
   {
+    id: "throne8-intern",
+    period: "", // Set actual joining date & status, e.g. "Oct 2026 — Present"
+    type: "Internship",
+    title: "Full Stack Developer Intern",
+    subtitle: "Throne8",
+    details:
+      "Working on end-to-end web application features across backend APIs, authentication, database integration, and frontend development.",
+    highlights: [
+      "Backend REST API development",
+      "Authentication and authorization",
+      "Database integration",
+      "API debugging and testing",
+      "React and Node.js development",
+    ],
+  },
+  {
+    id: "independent-dev",
     period: "2024 — Present",
-    type: "Experience & Projects",
+    type: "Independent Experience",
     title: "Full Stack & AI Application Development",
     subtitle: "Independent & Open Source Development",
     details:
@@ -176,12 +216,13 @@ const rawExperienceEducation = [
     ],
   },
   {
+    id: "backend-milestone",
     period: "2023 — 2024",
-    type: "Journey Milestone",
+    type: "Learning & Projects",
     title: "Backend Engineering & API Design",
     subtitle: "Node.js, Express, MongoDB & Authentication Systems",
     details:
-      "Deep-dived into backend architecture, building scalable RESTful APIs, implementing JWT auth, Google OAuth 2.0, role-based access control, and robust database schemas.",
+      "Deep-dived into backend architecture, building RESTful APIs, implementing JWT auth, Google OAuth 2.0, role-based access control, and structured database schemas.",
     highlights: [
       "Designed CRUD endpoints and relational document schemas",
       "Secure credential handling and protected route middleware",
@@ -189,25 +230,25 @@ const rawExperienceEducation = [
     ],
   },
   {
-    period: "[ADD YOUR GRADUATION YEAR: e.g., 2021 — 2025]",
+    id: "education-oist",
+    period: "2024 — 2028",
     type: "Education",
-    title: "[ADD DEGREE: e.g., Bachelor of Technology / Computer Science]",
-    subtitle: "[ADD INSTITUTION / UNIVERSITY NAME HERE]",
+    title: "B.Tech — Computer Science and Business Systems (CSBS)",
+    subtitle: "Oriental Institute of Science and Technology, Bhopal",
     details:
-      "[ADD DETAILS: e.g., Relevant Coursework: Data Structures & Algorithms, Database Management Systems, Computer Networks, Operating Systems, Web Technologies.]",
+      "Undergraduate degree program integrating core computer science engineering with software development and business systems fundamentals.",
     highlights: [
-      "[ADD GPA OR KEY ACADEMIC HIGHLIGHT HERE]",
-      "Strong foundation in core computer science principles and software engineering",
+      "Specialization in Computer Science and Business Systems (CSBS)",
+      "Focus on full-stack web engineering, databases, and core CS fundamentals",
     ],
-    isPlaceholder: true,
   },
 ];
 
 export const stats = [
-  { value: 20, suffix: "+", label: "Technologies Mastered" },
-  { value: 15, suffix: "+", label: "Projects Completed" },
-  { value: 1000, suffix: "+", label: "Hours of Code" },
-  { value: 2, suffix: "+", label: "Years Experience & Learning" },
+  { value: 20, suffix: "+", label: "Technologies" },
+  { value: 15, suffix: "+", label: "Projects" },
+  { value: 1000, suffix: "+", label: "Coding Hours" },
+  { value: 2, suffix: "+ yrs", label: "Experience & Learning" },
 ];
 
 export const navLinks = [

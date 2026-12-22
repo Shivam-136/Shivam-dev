@@ -83,10 +83,10 @@ export default function Navbar({ onOpenPalette }) {
 
       <nav
         aria-label="Main Navigation"
-        className={`mx-auto max-w-6xl flex items-center justify-between px-5 md:px-8 transition-all duration-300 ${
+        className={`max-w-6xl flex items-center justify-between px-4 sm:px-6 transition-all duration-300 ease-out ${
           scrolled
-            ? "mt-3 glass rounded-2xl py-3 shadow-panel border border-obsidian-line/80"
-            : "py-5"
+            ? "mx-3 sm:mx-4 lg:mx-auto mt-2.5 py-2.5 rounded-2xl bg-[#0D1410]/75 backdrop-blur-xl border border-emerald-glow/20 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(236,243,236,0.08)]"
+            : "mx-auto py-3.5 border border-transparent"
         }`}
       >
         {/* Brand logo (Semantic span / anchor, not H1 to maintain single H1 hierarchy) */}
@@ -106,7 +106,7 @@ export default function Navbar({ onOpenPalette }) {
         </a>
 
         {/* Desktop navigation with active-section indicator */}
-        <ul className="hidden md:flex items-center gap-1 text-sm font-body">
+        <ul className="hidden md:flex items-center gap-1 text-[13px] font-body">
           {navLinks.map((l) => {
             const sectionId = l.href.replace("#", "");
             const isActive = activeSection === sectionId;
@@ -119,7 +119,7 @@ export default function Navbar({ onOpenPalette }) {
                     smoothScrollTo(l.href);
                   }}
                   data-cursor-hover
-                  className={`relative px-3.5 py-1.5 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
+                  className={`relative px-3 py-1.5 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
                     isActive
                       ? "text-emerald-glow font-medium bg-emerald-glow/10"
                       : "text-bone-dim hover:text-bone hover:bg-obsidian-alt/60"

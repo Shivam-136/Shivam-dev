@@ -4,6 +4,7 @@ import {
   SiJavascript,
   SiTypescript,
   SiReact,
+  SiNextdotjs,
   SiRedux,
   SiTailwindcss,
   SiVite,
@@ -19,7 +20,7 @@ import {
   SiVercel,
 } from "react-icons/si";
 
-import { FaCode, FaRobot, FaMicrophone, FaDatabase } from "react-icons/fa";
+import { FaCode, FaRobot, FaMicrophone, FaDatabase, FaJava, FaProjectDiagram } from "react-icons/fa";
 import { MdSecurity, MdSpeed } from "react-icons/md";
 import { TbBrandOauth } from "react-icons/tb";
 
@@ -30,6 +31,7 @@ export const techIcons = {
   "JavaScript (ES6+)": { icon: SiJavascript, color: "#F7DF1E" },
   TypeScript: { icon: SiTypescript, color: "#3178C6" },
   React: { icon: SiReact, color: "#61DAFB" },
+  "Next.js": { icon: SiNextdotjs, color: "#ECF3EC" },
   "Redux Toolkit": { icon: SiRedux, color: "#764ABC" },
   "Context API": { icon: SiReact, color: "#61DAFB" },
   "Tailwind CSS": { icon: SiTailwindcss, color: "#38BDF8" },
@@ -67,6 +69,8 @@ export const techIcons = {
   "LLM / Conversational AI": { icon: FaRobot, color: "#10A37F" },
   "Prompt Engineering": { icon: FaRobot, color: "#34D399" },
   "AI Interface Design": { icon: FaRobot, color: "#A7F3EE" },
+  Java: { icon: FaJava, color: "#F89820" },
+  "Data Structures & Algorithms": { icon: FaProjectDiagram, color: "#5EEAD4" },
 };
 
 export const defaultTechIcon = { icon: FaCode, color: "#34D399" };

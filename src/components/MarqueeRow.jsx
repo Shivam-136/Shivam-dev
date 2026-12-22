@@ -1,92 +1,47 @@
-import { useEffect, useRef } from "react";
-import gsap from "gsap";
-import { techIcons } from "../data/techIcons";
+import { memo } from "react";
+import { techIcons, defaultTechIcon } from "../data/techIcons";
 
-export default function MarqueeRow({
-  items,
-  direction = "left",
-  speed = 40,
-}) {
-  const trackRef = useRef(null);
-
-  useEffect(() => {
-    const track = trackRef.current;
-    if (!track) return;
-
-    const singleWidth = track.scrollWidth / 2;
-
-    gsap.killTweensOf(track);
-
-    let tween;
-
-    if (direction === "left") {
-      gsap.set(track, { x: 0 });
-
-      tween = gsap.to(track, {
-        x: -singleWidth,
-        duration: speed,
-        ease: "none",
-        repeat: -1,
-      });
-    } else {
-      gsap.set(track, { x: -singleWidth });
-
-      tween = gsap.to(track, {
-        x: 0,
-        duration: speed,
-        ease: "none",
-        repeat: -1,
-      });
-    }
-
-    const pause = () => tween.pause();
-    const play = () => tween.resume();
-
-    track.addEventListener("mouseenter", pause);
-    track.addEventListener("mouseleave", play);
-
-    return () => {
-      track.removeEventListener("mouseenter", pause);
-      track.removeEventListener("mouseleave", play);
-      tween.kill();
-    };
-  }, [direction, speed]);
+function MarqueeRow({ items = [], direction = "left", speed = 48 }) {
+  if (!items.length) return null;
 
   return (
-    <div className="overflow-hidden w-full">
+    <div
+      className="marquee-shell overflow-hidden w-full"
+      aria-hidden="true"
+    >
       <div
-        ref={trackRef}
-        className="flex w-max gap-5"
+        className={`marquee-track ${
+          direction === "left" ? "marquee-left" : "marquee-right"
+        }`}
+        style={{ "--marquee-duration": `${speed}s` }}
       >
-        {[...items, ...items].map((name, index) => (
-          <TechChip key={`${name}-${index}`} name={name} />
-        ))}
+        <div className="marquee-group">
+          {items.map((name, index) => (
+            <TechChip key={`a-${name}-${index}`} name={name} />
+          ))}
+        </div>
+        <div className="marquee-group">
+          {items.map((name, index) => (
+            <TechChip key={`b-${name}-${index}`} name={name} />
+          ))}
+        </div>
       </div>
     </div>
   );
 }
 
 function TechChip({ name }) {
-  const tech = techIcons[name];
-
-  if (!tech) return null;
-
+  const tech = techIcons[name] || defaultTechIcon;
   const Icon = tech.icon;
 
   return (
-    <div
-      className="glass pixel-border rounded-xl flex items-center gap-3 px-5 py-3 shrink-0"
-    >
-      <Icon
-        size={22}
-        style={{
-          color: tech.color,
-        }}
-      />
-
-      <span className="text-bone-dim whitespace-nowrap">
+    <div className="glass pixel-border flex items-center gap-2.5 px-3.5 py-2 shrink-0 hover:border-emerald-glow/60 transition-colors">
+      <Icon size={18} style={{ color: tech.color }} className="shrink-0" />
+      <span className="text-xs font-body font-medium text-bone/90 whitespace-nowrap">
         {name}
       </span>
     </div>
   );
 }
+
+export default memo(MarqueeRow);

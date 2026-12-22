@@ -9,187 +9,352 @@ const MinecraftBlock3D = lazy(() => import("./MinecraftBlock3D"));
 
 const ROLES = [
   "Full Stack Developer",
-  "MERN Stack Specialist",
   "AI Application Engineer",
+  "Backend Developer",
+  "Problem Solver",
 ];
+
+const TYPE_SPEED_MS = 62;
+const DELETE_SPEED_MS = 34;
+const HOLD_FULL_MS = 1800;
+const HOLD_EMPTY_MS = 320;
 
 export default function Hero() {
   const heroRef = useRef(null);
   const layersRef = useRef([]);
-  const [roleText, setRoleText] = useState("");
+  const [roleText, setRoleText] = useState(ROLES[0]);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [canLoad3DBlock, setCanLoad3DBlock] = useState(false);
 
+  // Track prefers-reduced-motion dynamically
   useEffect(() => {
-    const isMobile = window.innerWidth < 768;
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
-
-    if (!isMobile && !reducedMotion) {
-      const timer = setTimeout(() => {
-        setCanLoad3DBlock(true);
-      }, 350);
-      return () => clearTimeout(timer);
-    }
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setPrefersReducedMotion(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
 
+  // Lazy-load Three.js cube after first paint on tablet/desktop without reduced-motion
   useEffect(() => {
+    const mqDesktop = window.matchMedia("(min-width: 768px)");
+    const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let timer;
+
+    const evaluate = () => {
+      clearTimeout(timer);
+      if (mqDesktop.matches && !mqReduced.matches) {
+        timer = setTimeout(() => setCanLoad3DBlock(true), 300);
+      } else {
+        setCanLoad3DBlock(false);
+      }
+    };
+
+    evaluate();
+    mqDesktop.addEventListener("change", evaluate);
+    mqReduced.addEventListener("change", evaluate);
+    return () => {
+      clearTimeout(timer);
+      mqDesktop.removeEventListener("change", evaluate);
+      mqReduced.removeEventListener("change", evaluate);
+    };
+  }, []);
+
+  // Entrance timeline (respects prefers-reduced-motion)
+  useEffect(() => {
+    if (prefersReducedMotion) return;
+
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ delay: 0.2 });
-      tl.from(".hero-eyebrow", { opacity: 0, y: 12, duration: 0.5 })
+      const tl = gsap.timeline({ delay: 0.12 });
+      tl.from(".hero-eyebrow", {
+        opacity: 0,
+        y: 12,
+        duration: 0.45,
+        ease: "power2.out",
+      })
         .from(
           ".hero-title-line",
-          { opacity: 0, y: 40, stagger: 0.08, duration: 0.7, ease: "power3.out" },
+          {
+            opacity: 0,
+            y: 28,
+            stagger: 0.08,
+            duration: 0.65,
+            ease: "power3.out",
+            clearProps: "transform",
+          },
           "-=0.2"
         )
-        .from(".hero-sub", { opacity: 0, y: 16, duration: 0.5 }, "-=0.3")
-        .from(".hero-cta", { opacity: 0, y: 16, stagger: 0.1, duration: 0.5 }, "-=0.25")
+        .from(
+          ".hero-sub",
+          { opacity: 0, y: 14, duration: 0.5, ease: "power2.out" },
+          "-=0.3"
+        )
+        .from(
+          ".hero-cta",
+          {
+            opacity: 0,
+            y: 14,
+            stagger: 0.09,
+            duration: 0.45,
+            ease: "power2.out",
+            clearProps: "transform",
+          },
+          "-=0.25"
+        )
         .from(
           ".hero-block",
           {
             opacity: 0,
-            y: 60,
-            scale: 0.8,
-            stagger: 0.06,
-            duration: 0.6,
-            ease: "steps(6)",
+            y: 24,
+            scale: 0.9,
+            duration: 0.55,
+            ease: "power2.out",
+            clearProps: "transform",
           },
-          "-=0.6"
+          "-=0.45"
         );
     }, heroRef);
-    return () => ctx.revert();
-  }, []);
 
+    return () => ctx.revert();
+  }, [prefersReducedMotion]);
+
+  // Smooth typewriter cycling through developer roles
   useEffect(() => {
+    if (prefersReducedMotion) {
+      setRoleText(ROLES[0]);
+      return;
+    }
+
     let mounted = true;
     let roleIndex = 0;
+    let timer;
+
+    const wait = (ms) =>
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, ms);
+      });
 
     async function typeLoop() {
+      // Brief pause on the initial SSR-friendly role before cycling
+      setRoleText(ROLES[0]);
+      await wait(HOLD_FULL_MS);
+
       while (mounted) {
-        const word = ROLES[roleIndex % ROLES.length];
-        for (let i = 0; i <= word.length; i++) {
+        const currentWord = ROLES[roleIndex % ROLES.length];
+        for (let i = currentWord.length - 1; i >= 0; i--) {
           if (!mounted) return;
-          setRoleText(word.slice(0, i));
-          await wait(35);
+          setRoleText(currentWord.slice(0, i));
+          await wait(DELETE_SPEED_MS);
         }
-        await wait(1500);
-        for (let i = word.length; i >= 0; i--) {
+
+        await wait(HOLD_EMPTY_MS);
+        roleIndex = (roleIndex + 1) % ROLES.length;
+
+        const nextWord = ROLES[roleIndex];
+        for (let i = 1; i <= nextWord.length; i++) {
           if (!mounted) return;
-          setRoleText(word.slice(0, i));
-          await wait(20);
+          setRoleText(nextWord.slice(0, i));
+          await wait(TYPE_SPEED_MS);
         }
-        await wait(300);
-        roleIndex++;
+
+        await wait(HOLD_FULL_MS);
       }
     }
+
     typeLoop();
     return () => {
       mounted = false;
+      clearTimeout(timer);
     };
-  }, []);
+  }, [prefersReducedMotion]);
 
+  // Subtle GPU-accelerated mouse-responsive parallax
   useEffect(() => {
+    if (prefersReducedMotion) return;
+    if (window.matchMedia("(hover: none)").matches) return;
+
     const el = heroRef.current;
+    if (!el) return;
+
+    const movers = layersRef.current
+      .filter(Boolean)
+      .map((layer) => ({
+        depth: Number(layer.dataset.depth || 1),
+        xTo: gsap.quickTo(layer, "x", { duration: 0.65, ease: "power2.out" }),
+        yTo: gsap.quickTo(layer, "y", { duration: 0.65, ease: "power2.out" }),
+      }));
+
+    if (!movers.length) return;
+
     const onMove = (e) => {
-      const { innerWidth, innerHeight } = window;
-      const x = (e.clientX / innerWidth - 0.5) * 2;
-      const y = (e.clientY / innerHeight - 0.5) * 2;
-      layersRef.current.forEach((layer) => {
-        if (!layer) return;
-        const depth = Number(layer.dataset.depth || 1);
-        gsap.to(layer, {
-          x: x * 18 * depth,
-          y: y * 12 * depth,
-          duration: 0.5,
-          ease: "steps(8)",
-        });
+      const x = (e.clientX / window.innerWidth - 0.5) * 2;
+      const y = (e.clientY / window.innerHeight - 0.5) * 2;
+      movers.forEach(({ depth, xTo, yTo }) => {
+        xTo(x * 16 * depth);
+        yTo(y * 12 * depth);
       });
     };
-    el?.addEventListener("mousemove", onMove);
-    return () => el?.removeEventListener("mousemove", onMove);
-  }, []);
+
+    const onLeave = () => {
+      movers.forEach(({ xTo, yTo }) => {
+        xTo(0);
+        yTo(0);
+      });
+    };
+
+    el.addEventListener("mousemove", onMove, { passive: true });
+    el.addEventListener("mouseleave", onLeave);
+    return () => {
+      el.removeEventListener("mousemove", onMove);
+      el.removeEventListener("mouseleave", onLeave);
+      layersRef.current.forEach((layer) => {
+        if (layer) gsap.set(layer, { clearProps: "transform" });
+      });
+    };
+  }, [prefersReducedMotion]);
 
   return (
     <section
       id="hero"
       ref={heroRef}
-      className="relative min-h-[92vh] sm:min-h-screen flex flex-col items-center justify-center overflow-hidden bg-obsidian/90 pt-20"
+      className="relative min-h-[100svh] flex flex-col items-center justify-center overflow-hidden bg-obsidian/90 pt-32 pb-24 sm:pt-28 lg:pt-20 lg:pb-20"
     >
-      {/* Pixel grid background */}
+      {/* Subtle radial-masked pixel grid background */}
       <div
-        className="absolute inset-0 opacity-40 pointer-events-none"
+        aria-hidden="true"
+        className="absolute inset-0 opacity-45 pointer-events-none"
         style={{
           backgroundImage:
-            "linear-gradient(rgba(52,211,153,0.08) 1px, transparent 1px), linear-gradient(90deg, rgba(52,211,153,0.08) 1px, transparent 1px)",
+            "linear-gradient(rgba(52,211,153,0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(52,211,153,0.09) 1px, transparent 1px)",
           backgroundSize: "32px 32px",
+          maskImage:
+            "radial-gradient(ellipse 75% 70% at 50% 48%, #000 35%, transparent 100%)",
+          WebkitMaskImage:
+            "radial-gradient(ellipse 75% 70% at 50% 48%, #000 35%, transparent 100%)",
         }}
       />
 
-      {/* Pixel-art decorative element */}
+      {/* Subtle emerald radial glow behind hero content */}
+      <div
+        aria-hidden="true"
+        className="hero-ambient-glow absolute inset-0 pointer-events-none"
+        style={{
+          background:
+            "radial-gradient(ellipse 46% 38% at 50% 47%, rgba(52,211,153,0.14) 0%, rgba(16,185,129,0.06) 40%, transparent 72%), radial-gradient(circle 280px at 84% 50%, rgba(94,234,212,0.08) 0%, transparent 70%)",
+        }}
+      />
+
+      {/* Pixel-art diamond cross decorative element with parallax depth */}
       <div
         ref={(el) => (layersRef.current[0] = el)}
-        data-depth="0.4"
-        className="absolute top-24 right-[12%] animate-float-slow pointer-events-none"
-        style={{ imageRendering: "pixelated" }}
+        data-depth="0.9"
+        aria-hidden="true"
+        className="absolute top-24 left-[6%] sm:left-auto sm:right-[14%] lg:top-24 lg:right-[14%] pointer-events-none z-0 opacity-85 will-change-transform"
       >
         <div
-          className="relative w-14 h-14 bg-diamond"
-          style={{ boxShadow: "0 0 0 2px #000" }}
+          className="animate-float-slow scale-[0.55] sm:scale-75 lg:scale-95 origin-top-left sm:origin-center"
+          style={{
+            imageRendering: "pixelated",
+            filter: "drop-shadow(0 0 18px rgba(94,234,212,0.28))",
+          }}
         >
           <div
-            className="absolute -top-3 left-3 w-8 h-3 bg-diamond"
+            className="relative w-14 h-14 bg-diamond"
             style={{ boxShadow: "0 0 0 2px #000" }}
-          />
-          <div
-            className="absolute -bottom-3 left-3 w-8 h-3 bg-diamond"
-            style={{ boxShadow: "0 0 0 2px #000" }}
-          />
-          <div
-            className="absolute top-3 -left-3 w-3 h-8 bg-diamond"
-            style={{ boxShadow: "0 0 0 2px #000" }}
-          />
-          <div
-            className="absolute top-3 -right-3 w-3 h-8 bg-diamond"
-            style={{ boxShadow: "0 0 0 2px #000" }}
-          />
+          >
+            <div
+              className="absolute -top-3 left-3 w-8 h-3 bg-diamond"
+              style={{ boxShadow: "0 0 0 2px #000" }}
+            />
+            <div
+              className="absolute -bottom-3 left-3 w-8 h-3 bg-diamond"
+              style={{ boxShadow: "0 0 0 2px #000" }}
+            />
+            <div
+              className="absolute top-3 -left-3 w-3 h-8 bg-diamond"
+              style={{ boxShadow: "0 0 0 2px #000" }}
+            />
+            <div
+              className="absolute top-3 -right-3 w-3 h-8 bg-diamond"
+              style={{ boxShadow: "0 0 0 2px #000" }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* 3D Minecraft block: Lazy-loaded after paint on desktop, CSS block on mobile */}
-      <div className="hero-3d-block absolute right-[4%] top-10 sm:top-12 md:top-1/2 md:-translate-y-1/2 w-24 h-24 sm:w-36 sm:h-36 md:w-56 md:h-56 lg:w-64 lg:h-64 pointer-events-none z-0 opacity-80 flex items-center justify-center">
-        {canLoad3DBlock ? (
-          <Suspense fallback={<FloatingBlock size={56} />}>
-            <MinecraftBlock3D className="w-full h-full" />
-          </Suspense>
-        ) : (
-          <FloatingBlock size={48} />
-        )}
+      {/* Subtle emerald corner geometric frame accent (left side depth balance) */}
+      <div
+        ref={(el) => (layersRef.current[1] = el)}
+        data-depth="0.55"
+        aria-hidden="true"
+        className="hidden md:block absolute bottom-[22%] left-[7%] lg:left-[8%] pointer-events-none z-0 opacity-65 will-change-transform"
+      >
+        <div
+          className="w-7 h-7 border-2 border-emerald-glow/45 bg-emerald-glow/10 animate-float"
+          style={{
+            boxShadow: "0 0 0 2px #000, 0 0 20px rgba(52,211,153,0.2)",
+            animationDelay: "1.2s",
+          }}
+        />
       </div>
 
-      <div className="relative z-10 max-w-4xl text-center px-6">
-        <p className="hero-eyebrow eyebrow mb-5 inline-block px-3 py-1 bg-emerald-glow/10 border border-emerald-glow/20 rounded-full">
+      {/* 3D Minecraft grass cube: subtly scaled on desktop, clear of centered text on all sizes */}
+      <div className="hero-3d-block absolute top-20 right-4 sm:top-20 sm:right-6 md:top-24 md:right-8 lg:top-1/2 lg:-translate-y-1/2 lg:right-[3%] xl:right-[6%] w-14 h-14 sm:w-20 sm:h-20 md:w-28 md:h-28 lg:w-48 lg:h-48 xl:w-52 xl:h-52 pointer-events-none lg:pointer-events-auto z-0 opacity-85 lg:opacity-95">
+        <div
+          ref={(el) => (layersRef.current[2] = el)}
+          data-depth="0.35"
+          className="w-full h-full flex items-center justify-center will-change-transform"
+        >
+          {canLoad3DBlock ? (
+            <Suspense fallback={<FloatingBlock size={52} />}>
+              <MinecraftBlock3D className="w-full h-full" />
+            </Suspense>
+          ) : (
+            <FloatingBlock size={44} />
+          )}
+        </div>
+      </div>
+
+      {/* Centered Hero Content */}
+      <div className="relative z-10 max-w-2xl xl:max-w-3xl text-center px-5 sm:px-8">
+        <p className="hero-eyebrow eyebrow mb-6 inline-flex items-center gap-2.5 px-4 py-1.5 bg-emerald-glow/10 border border-emerald-glow/25 rounded-full backdrop-blur-sm shadow-[0_0_24px_-8px_rgba(52,211,153,0.45)]">
+          <span className="relative flex h-2 w-2" aria-hidden="true">
+            {!prefersReducedMotion && (
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75" />
+            )}
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-glow" />
+          </span>
           AVAILABLE FOR FULL STACK &amp; AI ROLES
         </p>
 
         {/* Single H1 hierarchy for the entire page */}
-        <h1 className="font-display text-3xl sm:text-5xl md:text-6xl font-semibold leading-[1.25] tracking-tight text-bone">
-          <span className="hero-title-line block">{profile.name}</span>
-          <span className="hero-title-line block mt-3 text-lg sm:text-2xl md:text-3xl font-medium text-emerald-glow">
-            {roleText}
+        <h1 className="font-display text-center">
+          <span className="hero-title-line block pb-1 text-[2.2rem] sm:text-5xl md:text-6xl xl:text-[4.5rem] font-bold leading-[1.08] tracking-[-0.03em] text-transparent bg-clip-text bg-gradient-to-b from-white via-bone to-emerald-glow/85 drop-shadow-[0_6px_28px_rgba(52,211,153,0.16)]">
+            {profile.name}
+          </span>
+          <span className="sr-only">
+            {ROLES.join(", ")}
+          </span>
+          <span
+            aria-hidden="true"
+            className="hero-title-line mt-4 min-h-[1.5em] flex items-center justify-center text-lg sm:text-2xl md:text-[1.75rem] font-medium tracking-[-0.01em] text-emerald-glow"
+          >
+            <span>{roleText}</span>
             <span
-              className="inline-block w-[3px] h-[0.85em] bg-diamond ml-1.5 align-middle animate-pulse"
-              aria-hidden="true"
+              className={`inline-block w-[3px] h-[0.95em] bg-emerald-glow ml-1.5 align-middle shadow-[0_0_10px_rgba(52,211,153,0.75)] ${
+                prefersReducedMotion ? "opacity-90" : "hero-caret"
+              }`}
             />
           </span>
         </h1>
 
-        {/* One clear line on what I do and for whom */}
-        <p className="hero-sub mt-6 sm:mt-8 text-base sm:text-lg text-bone-dim max-w-2xl mx-auto font-body leading-relaxed">
+        {/* Clear value proposition line */}
+        <p className="hero-sub mt-6 sm:mt-7 text-[0.95rem] sm:text-lg text-bone-dim max-w-xl mx-auto font-body leading-relaxed">
           {profile.tagline}
         </p>
 
-        {/* Exactly two recruiter-focused CTAs */}
-        <div className="mt-9 flex flex-wrap items-center justify-center gap-4">
+        {/* Two recruiter-focused CTAs */}
+        <div className="mt-9 sm:mt-10 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-4 max-w-xs sm:max-w-none mx-auto">
           <a
             href="#projects"
             onClick={(e) => {
@@ -197,9 +362,10 @@ export default function Hero() {
               smoothScrollTo("#projects");
             }}
             data-cursor-hover
-            className="hero-cta mc-btn flex items-center gap-2.5 bg-emerald-glow text-obsidian font-semibold px-7 py-3.5 text-sm sm:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+            className="hero-cta hero-cta-primary mc-btn group flex items-center justify-center gap-2.5 bg-emerald-glow text-obsidian font-semibold px-7 py-3.5 text-sm sm:text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
           >
-            View Projects <FiArrowRight className="text-lg" />
+            <span>View Projects</span>
+            <FiArrowRight className="text-lg transition-transform duration-200 ease-out group-hover:translate-x-1" />
           </a>
 
           {resumeAvailable && (
@@ -212,9 +378,10 @@ export default function Hero() {
                 )
               }
               data-cursor-hover
-              className="hero-cta mc-btn glass flex items-center gap-2.5 text-bone px-7 py-3.5 text-sm sm:text-base hover:text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+              className="hero-cta hero-cta-secondary mc-btn glass group flex items-center justify-center gap-2.5 text-bone font-medium px-7 py-3.5 text-sm sm:text-base hover:text-emerald-glow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
             >
-              <FiDownload className="text-lg text-emerald-glow" /> Download Resume
+              <FiDownload className="text-lg text-emerald-glow transition-transform duration-200 ease-out group-hover:translate-y-0.5" />
+              <span>Download Resume</span>
             </button>
           )}
         </div>
@@ -229,16 +396,20 @@ export default function Hero() {
         }}
         data-cursor-hover
         aria-label="Scroll to About section"
-        className="absolute bottom-6 left-1/2 -translate-x-1/2 text-bone-dim hover:text-emerald-glow transition-colors flex flex-col items-center gap-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded"
+        className="absolute bottom-6 left-1/2 -translate-x-1/2 text-bone-dim hover:text-emerald-glow transition-colors duration-200 flex flex-col items-center gap-2 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded px-2 py-1"
       >
         <span className="eyebrow !text-[9px]">SCROLL</span>
-        <span className="w-[2px] h-8 bg-emerald-glow/60 animate-pulse" />
+        <span
+          className={`w-[2px] h-7 bg-gradient-to-b from-emerald-glow/80 to-transparent ${
+            prefersReducedMotion ? "" : "animate-pulse"
+          }`}
+        />
       </a>
     </section>
   );
 }
 
-function FloatingBlock({ size = 40 }) {
+function FloatingBlock({ size = 44 }) {
   return (
     <div
       className="hero-block relative animate-float pointer-events-none"
@@ -246,18 +417,14 @@ function FloatingBlock({ size = 40 }) {
         width: size,
         height: size,
         background: "#5D8A3A",
-        boxShadow: `0 0 0 2px #000, ${size * 0.18}px ${size * 0.18}px 0 0 rgba(0,0,0,0.55)`,
+        boxShadow: `0 0 0 2px #000, ${Math.round(size * 0.16)}px ${Math.round(size * 0.16)}px 0 0 rgba(0,0,0,0.5), 0 0 22px -4px rgba(52,211,153,0.32)`,
         imageRendering: "pixelated",
       }}
     >
       <div
         className="absolute bottom-0 left-0 right-0"
-        style={{ height: "30%", background: "#8B5A2B", boxShadow: "0 -2px 0 0 #000" }}
+        style={{ height: "32%", background: "#8B5A2B", boxShadow: "0 -2px 0 0 #000" }}
       />
     </div>
   );
-}
-
-function wait(ms) {
-  return new Promise((res) => setTimeout(res, ms));
 }

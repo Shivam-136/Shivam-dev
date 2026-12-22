@@ -185,13 +185,6 @@ h4 {
   background: #34d399;
 }
 
-/* ---------- Marquee track (GSAP-driven, no CSS animation) ---------- */
-.marquee-track {
-  display: flex;
-  width: max-content;
-  will-change: transform;
-}
-
 /* ---------- Eyebrow pixel label ---------- */
 .eyebrow {
   font-family: "Press Start 2P", monospace;
@@ -206,6 +199,504 @@ h4 {
   background-image: repeating-conic-gradient(rgba(255, 255, 255, 0.015) 0% 25%,
       transparent 0% 50%);
   background-size: 6px 6px;
+}
+
+/* ---------- Hero CTA polish & blinking emerald cursor ---------- */
+.hero-cta-primary,
+.hero-cta-secondary {
+  transition:
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.22s ease,
+    border-color 0.22s ease,
+    filter 0.22s ease,
+    color 0.22s ease;
+}
+
+.hero-cta-primary {
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.3),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.35),
+    4px 4px 0 0 rgba(0, 0, 0, 0.65),
+    0 0 24px -6px rgba(52, 211, 153, 0.45);
+}
+
+.hero-cta-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.35),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.3),
+    5px 6px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 34px -4px rgba(52, 211, 153, 0.68);
+}
+
+.hero-cta-secondary:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.6);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.1),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.5),
+    5px 6px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 24px -8px rgba(52, 211, 153, 0.35);
+}
+
+.hero-cta-primary:active,
+.hero-cta-secondary:active {
+  transform: translate(2px, 2px);
+  box-shadow:
+    inset -2px -2px 0 0 rgba(255, 255, 255, 0.2),
+    inset 2px 2px 0 0 rgba(0, 0, 0, 0.5),
+    1px 1px 0 0 rgba(0, 0, 0, 0.65);
+}
+
+@keyframes hero-caret-blink {
+  0%, 48% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.hero-caret {
+  animation: hero-caret-blink 1s steps(1, end) infinite;
+}
+
+/* ---------- About section: animated emerald ID border & social lift ---------- */
+.about-id-border {
+  position: relative;
+  overflow: hidden;
+  background: #0a0d0b;
+  box-shadow:
+    0 0 0 2px #000,
+    8px 8px 0 0 rgba(0, 0, 0, 0.65),
+    0 0 36px -12px rgba(52, 211, 153, 0.4);
+}
+
+.about-id-border::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 190%;
+  height: 190%;
+  transform: translate(-50%, -50%) rotate(0deg);
+  background: conic-gradient(
+    from 0deg,
+    rgba(52, 211, 153, 0.14) 0deg,
+    rgba(52, 211, 153, 0.14) 210deg,
+    #34d399 285deg,
+    #5eead4 325deg,
+    rgba(52, 211, 153, 0.14) 360deg
+  );
+  animation: about-border-spin 6s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes about-border-spin {
+  to {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+.about-social-btn {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.about-social-btn:hover {
+  transform: translateY(-2px);
+}
+
+.about-social-github:hover {
+  border-color: rgba(52, 211, 153, 0.65);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.45),
+    4px 5px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 22px -8px rgba(52, 211, 153, 0.45);
+}
+
+.about-social-linkedin:hover {
+  border-color: rgba(94, 234, 212, 0.65);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.45),
+    4px 5px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 22px -8px rgba(94, 234, 212, 0.45);
+}
+
+.about-social-btn:active {
+  transform: translate(2px, 2px);
+}
+
+/* ---------- Projects section: hover glow, filter pills & modal entrance ---------- */
+.project-card {
+  transition:
+    box-shadow 0.28s ease,
+    border-color 0.28s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.project-card:hover {
+  box-shadow:
+    inset 2px 2px 0 0 rgba(52, 211, 153, 0.12),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.55),
+    0 0 0 2px #000,
+    8px 10px 0 0 rgba(0, 0, 0, 0.7),
+    0 0 32px -10px rgba(52, 211, 153, 0.42);
+}
+
+.project-card:hover::before {
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.75);
+}
+
+.project-filter-btn {
+  border-radius: 2px;
+}
+
+.project-filter-btn.is-active {
+  border: 2px solid #000;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.35),
+    3px 3px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 18px -6px rgba(52, 211, 153, 0.55);
+}
+
+.project-btn-primary:hover,
+.project-btn-secondary:hover,
+.project-btn-details:hover {
+  transform: translateY(-2px);
+}
+
+.project-btn-primary:hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.35),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.3),
+    4px 5px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 24px -6px rgba(52, 211, 153, 0.65);
+}
+
+.project-btn-secondary:hover,
+.project-btn-details:hover {
+  border-color: rgba(52, 211, 153, 0.65);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.45),
+    4px 5px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 20px -8px rgba(52, 211, 153, 0.4);
+}
+
+.project-btn-primary:active,
+.project-btn-secondary:active,
+.project-btn-details:active {
+  transform: translate(2px, 2px);
+}
+
+@keyframes project-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes project-modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.project-modal-backdrop {
+  animation: project-modal-fade 0.2s ease-out both;
+}
+
+.project-modal-panel {
+  animation: project-modal-in 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ---------- Skills section: hover glow, filter tabs & seamless CSS marquee ---------- */
+.skill-card {
+  transition:
+    box-shadow 0.26s ease,
+    border-color 0.26s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.skill-card:hover {
+  transform: translateY(-3px);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(52, 211, 153, 0.12),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.55),
+    0 0 0 2px #000,
+    7px 9px 0 0 rgba(0, 0, 0, 0.68),
+    0 0 28px -10px rgba(52, 211, 153, 0.38);
+}
+
+.skill-card:hover::before {
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.72);
+}
+
+.skill-filter-btn {
+  border-radius: 2px;
+}
+
+.skill-filter-btn.is-active {
+  border: 2px solid #000;
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.35),
+    3px 3px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 18px -6px rgba(52, 211, 153, 0.55);
+}
+
+.marquee-shell {
+  mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+
+.marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation-duration: var(--marquee-duration, 48s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.marquee-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-right: 1rem;
+  flex-shrink: 0;
+}
+
+.marquee-shell:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+.marquee-left {
+  animation-name: marquee-scroll-left;
+}
+
+.marquee-right {
+  animation-name: marquee-scroll-right;
+}
+
+@keyframes marquee-scroll-left {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-scroll-right {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  .marquee-shell {
+    overflow-x: auto;
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+
+  .marquee-group:nth-child(2) {
+    display: none;
+  }
+}
+
+/* ---------- Experience & Education timeline card hover ---------- */
+.timeline-card {
+  transition:
+    box-shadow 0.26s ease,
+    border-color 0.26s ease,
+    transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.timeline-card:hover {
+  transform: translateY(-2px);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(52, 211, 153, 0.12),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.55),
+    0 0 0 2px #000,
+    7px 9px 0 0 rgba(0, 0, 0, 0.68),
+    0 0 26px -10px rgba(52, 211, 153, 0.36);
+}
+
+.timeline-card:hover::before {
+  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.68);
+}
+
+/* ---------- Contact section: channel glow, focus rings & button polish ---------- */
+.contact-channel {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.contact-channel:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.55);
+  box-shadow: 0 0 20px -10px rgba(52, 211, 153, 0.45);
+}
+
+.contact-channel-diamond:hover {
+  border-color: rgba(94, 234, 212, 0.6);
+  box-shadow: 0 0 20px -10px rgba(94, 234, 212, 0.45);
+}
+
+.contact-input {
+  border-radius: 2px;
+  outline: none;
+}
+
+.contact-input:focus {
+  border-color: rgba(52, 211, 153, 0.72);
+  box-shadow:
+    0 0 0 2px rgba(52, 211, 153, 0.2),
+    0 0 16px -6px rgba(52, 211, 153, 0.35);
+}
+
+.contact-btn-primary,
+.contact-btn-secondary {
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s ease,
+    border-color 0.2s ease,
+    filter 0.2s ease;
+}
+
+.contact-btn-primary:not(:disabled):hover,
+.contact-btn-secondary:hover {
+  transform: translateY(-2px);
+}
+
+.contact-btn-primary:not(:disabled):hover {
+  filter: brightness(1.06);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.35),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.3),
+    4px 6px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 26px -6px rgba(52, 211, 153, 0.6);
+}
+
+.contact-btn-secondary:hover {
+  border-color: rgba(52, 211, 153, 0.65);
+  box-shadow:
+    inset 2px 2px 0 0 rgba(255, 255, 255, 0.14),
+    inset -2px -2px 0 0 rgba(0, 0, 0, 0.45),
+    4px 6px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 22px -8px rgba(52, 211, 153, 0.42);
+}
+
+.contact-btn-primary:not(:disabled):active,
+.contact-btn-secondary:active {
+  transform: translate(2px, 2px);
+}
+
+/* ---------- Footer: nav underline, icon glow & accessible tooltips ---------- */
+.footer-nav-link::after {
+  content: "";
+  position: absolute;
+  left: 0.25rem;
+  right: 0.25rem;
+  bottom: 0;
+  height: 2px;
+  background: #34d399;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.2s ease;
+}
+
+.footer-nav-link:hover::after,
+.footer-nav-link:focus-visible::after {
+  transform: scaleX(1);
+}
+
+.footer-icon-btn {
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 0 rgba(0, 0, 0, 0.55);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease,
+    color 0.2s ease,
+    background-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.footer-icon-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.65);
+  box-shadow:
+    3px 5px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 18px -5px rgba(52, 211, 153, 0.5);
+}
+
+.footer-icon-diamond:hover {
+  border-color: rgba(94, 234, 212, 0.65);
+  box-shadow:
+    3px 5px 0 0 rgba(0, 0, 0, 0.6),
+    0 0 18px -5px rgba(94, 234, 212, 0.5);
+}
+
+.footer-icon-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 rgba(0, 0, 0, 0.6);
+}
+
+.footer-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  white-space: nowrap;
+  font-family: "Inter", sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  color: #ecf3ec;
+  background: #12160f;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  padding: 2px 7px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.footer-icon-btn:hover .footer-tooltip,
+.footer-icon-btn:focus-visible .footer-tooltip {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.footer-back-top .footer-tooltip {
+  left: auto;
+  right: 0;
+  transform: translateY(4px);
+}
+
+.footer-back-top:hover .footer-tooltip,
+.footer-back-top:focus-visible .footer-tooltip {
+  transform: translateY(0);
 }
 
 ::selection {
