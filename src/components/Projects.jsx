@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
@@ -41,7 +41,7 @@ function matchesFilter(project, filterKey) {
   return false;
 }
 
-export default function Projects() {
+function Projects() {
   const sectionRef = useRef(null);
   const gridRef = useRef(null);
   const hasMountedRef = useRef(false);
@@ -131,18 +131,18 @@ export default function Projects() {
     return () => tween.kill();
   }, [activeFilter]);
 
-  function openDetails(project, triggerEl) {
+  const openDetails = useCallback((project, triggerEl) => {
     triggerBtnRef.current = triggerEl || document.activeElement;
     setSelectedProject(project);
-  }
+  }, []);
 
-  function closeDetails() {
+  const closeDetails = useCallback(() => {
     setSelectedProject(null);
     const btn = triggerBtnRef.current;
     if (btn && typeof btn.focus === "function") {
       requestAnimationFrame(() => btn.focus());
     }
-  }
+  }, []);
 
   return (
     <section
@@ -199,7 +199,7 @@ export default function Projects() {
                 aria-selected={isActive}
                 onClick={() => setActiveFilter(filter.key)}
                 data-cursor-hover
-                className={`project-filter-btn px-3 py-1.5 text-xs font-body font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
+                className={`project-filter-btn px-3 py-1.5 text-xs font-body font-medium transition-[color,background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
                   isActive
                     ? "is-active bg-emerald-glow text-obsidian font-semibold"
                     : "bg-obsidian-panel text-bone-dim hover:text-bone border border-obsidian-line hover:border-emerald-glow/50"
@@ -261,7 +261,7 @@ export default function Projects() {
   );
 }
 
-function ProjectCard({ project, index, onOpenDetails }) {
+const ProjectCard = memo(function ProjectCard({ project, index, onOpenDetails }) {
   const cardRef = useRef(null);
   const [imgSrc, setImgSrc] = useState(project.screenshot);
   const [imgFailed, setImgFailed] = useState(false);
@@ -283,12 +283,17 @@ function ProjectCard({ project, index, onOpenDetails }) {
     });
     gsap.set(card, { transformPerspective: 950, transformStyle: "preserve-3d" });
 
+    let rect = null;
+    const invalidateRect = () => {
+      rect = null;
+    };
     const onEnter = () => {
+      rect = card.getBoundingClientRect();
       gsap.set(card, { transformPerspective: 950, transformStyle: "preserve-3d" });
     };
 
     const onMove = (e) => {
-      const rect = card.getBoundingClientRect();
+      if (!rect) rect = card.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width - 0.5;
       const y = (e.clientY - rect.top) / rect.height - 0.5;
       rotY(x * 5);
@@ -296,17 +301,22 @@ function ProjectCard({ project, index, onOpenDetails }) {
     };
 
     const onLeave = () => {
+      rect = null;
       rotX(0);
       rotY(0);
     };
 
-    card.addEventListener("mouseenter", onEnter);
-    card.addEventListener("mousemove", onMove);
+    card.addEventListener("mouseenter", onEnter, { passive: true });
+    card.addEventListener("mousemove", onMove, { passive: true });
     card.addEventListener("mouseleave", onLeave);
+    window.addEventListener("scroll", invalidateRect, { passive: true });
+    window.addEventListener("resize", invalidateRect, { passive: true });
     return () => {
       card.removeEventListener("mouseenter", onEnter);
       card.removeEventListener("mousemove", onMove);
       card.removeEventListener("mouseleave", onLeave);
+      window.removeEventListener("scroll", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
       gsap.set(card, { clearProps: "transform" });
     };
   }, []);
@@ -382,7 +392,7 @@ function ProjectCard({ project, index, onOpenDetails }) {
         </span>
 
         {/* Subtle hover preview indicator */}
-        <span className="absolute bottom-2.5 right-2.5 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-all duration-200 bg-obsidian/90 backdrop-blur-sm border border-emerald-glow/50 text-emerald-glow text-[9px] font-pixel px-2 py-0.5 flex items-center gap-1">
+        <span className="absolute bottom-2.5 right-2.5 opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 transition-[opacity,transform] duration-200 bg-obsidian/90 backdrop-blur-sm border border-emerald-glow/50 text-emerald-glow text-[9px] font-pixel px-2 py-0.5 flex items-center gap-1">
           <FiEye size={10} />
           <span>INSPECT</span>
         </span>
@@ -504,9 +514,9 @@ function ProjectCard({ project, index, onOpenDetails }) {
       </div>
     </article>
   );
-}
+});
 
-function ProjectDetailsModal({ project, onClose }) {
+const ProjectDetailsModal = memo(function ProjectDetailsModal({ project, onClose }) {
   const closeBtnRef = useRef(null);
   const [imgSrc, setImgSrc] = useState(project.screenshot);
   const [imgFailed, setImgFailed] = useState(false);
@@ -544,7 +554,7 @@ function ProjectDetailsModal({ project, onClose }) {
       aria-modal="true"
       aria-labelledby={`modal-title-${project.id || "project"}`}
       onClick={onClose}
-      className="project-modal-backdrop fixed inset-0 z-[220] bg-obsidian/85 backdrop-blur-md flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
+      className="project-modal-backdrop fixed inset-0 z-[220] bg-obsidian/85 backdrop-blur-sm flex items-center justify-center p-4 sm:p-6 overflow-y-auto"
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -732,4 +742,6 @@ function ProjectDetailsModal({ project, onClose }) {
     </div>,
     document.body
   );
-}
+});
+
+export default memo(Projects);

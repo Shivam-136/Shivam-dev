@@ -30,7 +30,7 @@ function MarqueeRow({ items = [], direction = "left", speed = 48 }) {
   );
 }
 
-function TechChip({ name }) {
+const TechChip = memo(function TechChip({ name }) {
   const tech = techIcons[name] || defaultTechIcon;
   const Icon = tech.icon;
 
@@ -42,6 +42,6 @@ function TechChip({ name }) {
       </span>
     </div>
   );
-}
+});
 
 export default memo(MarqueeRow);

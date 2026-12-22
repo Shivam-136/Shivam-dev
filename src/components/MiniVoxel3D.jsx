@@ -1,83 +1,68 @@
-import { useEffect, useRef } from "react";
-import * as THREE from "three";
+import { memo, useEffect, useRef, useState } from "react";
 
-export default function MiniVoxel3D({ className = "", top = "#5EEAD4", side = "#2b8f80", spin = "normal" }) {
-  const mountRef = useRef(null);
+/**
+ * Pure GPU-composited CSS 3D voxel cube.
+ * Replaces the previous Three.js WebGL context so Three.js (~516 kB) is never
+ * pulled into the initial or mobile bundle, while keeping the exact rotating
+ * flat-shaded voxel look with crisp black pixel edges.
+ */
+function darkenHex(hex, factor = 0.6) {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return hex;
+  const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor));
+  const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor));
+  const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor));
+  return `rgb(${r}, ${g}, ${b})`;
+}
+
+function MiniVoxel3D({
+  className = "",
+  top = "#5EEAD4",
+  side = "#2b8f80",
+  spin = "normal",
+}) {
+  const ref = useRef(null);
+  const [inView, setInView] = useState(true);
 
   useEffect(() => {
-    const mount = mountRef.current;
-    if (!mount) return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
 
-    const width = mount.clientWidth || 80;
-    const height = mount.clientHeight || 80;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "100px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, width / height, 0.1, 50);
-    camera.position.set(1.6, 1.3, 2.2);
-    camera.lookAt(0, 0, 0);
+  const bottom = darkenHex(side, 0.6);
+  const duration = spin === "slow" ? "20s" : "10s";
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    mount.appendChild(renderer.domElement);
-
-    const topColor = new THREE.Color(top);
-    const sideColor = new THREE.Color(side);
-
-    const materials = [
-      new THREE.MeshBasicMaterial({ color: sideColor }),
-      new THREE.MeshBasicMaterial({ color: sideColor }),
-      new THREE.MeshBasicMaterial({ color: topColor }),
-      new THREE.MeshBasicMaterial({ color: sideColor.clone().multiplyScalar(0.6) }),
-      new THREE.MeshBasicMaterial({ color: sideColor }),
-      new THREE.MeshBasicMaterial({ color: sideColor }),
-    ];
-
-    const geometry = new THREE.BoxGeometry(1.2, 1.2, 1.2);
-    const cube = new THREE.Mesh(geometry, materials);
-    scene.add(cube);
-
-    const edgesGeo = new THREE.EdgesGeometry(geometry);
-    const edgeLines = new THREE.LineSegments(edgesGeo, new THREE.LineBasicMaterial({ color: 0x000000 }));
-    cube.add(edgeLines);
-
-    const speed = spin === "slow" ? 0.003 : 0.007;
-    const clock = new THREE.Clock();
-    let frameId;
-
-    function animate() {
-      const t = clock.getElapsedTime();
-      cube.rotation.y += speed;
-      cube.position.y = Math.sin(t * 1.1) * 0.06;
-      renderer.render(scene, camera);
-      frameId = requestAnimationFrame(animate);
-    }
-    animate();
-
-    function handleResize() {
-      const w = mount.clientWidth;
-      const h = mount.clientHeight;
-      if (!w || !h) return;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    }
-    const resizeObserver = new ResizeObserver(handleResize);
-    resizeObserver.observe(mount);
-
-    return () => {
-      cancelAnimationFrame(frameId);
-      resizeObserver.disconnect();
-      geometry.dispose();
-      edgesGeo.dispose();
-      materials.forEach((m) => m.dispose());
-      renderer.dispose();
-      if (mount.contains(renderer.domElement)) {
-        mount.removeChild(renderer.domElement);
-      }
-    };
-  }, [top, side, spin]);
-
-  return <div ref={mountRef} className={className} />;
+  return (
+    <div
+      ref={ref}
+      aria-hidden="true"
+      data-inview={inView ? "true" : "false"}
+      className={`voxel-scene ${className}`}
+    >
+      <div className="voxel-bob">
+        <div
+          className="voxel-cube"
+          style={{
+            "--voxel-spin-duration": duration,
+          }}
+        >
+          <span className="voxel-face voxel-front" style={{ background: side }} />
+          <span className="voxel-face voxel-back" style={{ background: side }} />
+          <span className="voxel-face voxel-right" style={{ background: side }} />
+          <span className="voxel-face voxel-left" style={{ background: side }} />
+          <span className="voxel-face voxel-top" style={{ background: top }} />
+          <span className="voxel-face voxel-bottom" style={{ background: bottom }} />
+        </div>
+      </div>
+    </div>
+  );
 }
+
+export default memo(MiniVoxel3D);

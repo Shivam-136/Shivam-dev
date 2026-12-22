@@ -6,7 +6,7 @@
   color-scheme: dark;
 }
 
-* {
+html {
   scrollbar-width: thin;
   scrollbar-color: #34d399 transparent;
 }
@@ -29,7 +29,8 @@ body {
     cursor: auto;
   }
 
-  .mc-cursor {
+  .mc-cursor,
+  .mc-cursor-trail {
     display: none;
   }
 }
@@ -277,6 +278,7 @@ h4 {
   width: 190%;
   height: 190%;
   transform: translate(-50%, -50%) rotate(0deg);
+  will-change: transform;
   background: conic-gradient(
     from 0deg,
     rgba(52, 211, 153, 0.14) 0deg,
@@ -287,6 +289,80 @@ h4 {
   );
   animation: about-border-spin 6s linear infinite;
   pointer-events: none;
+}
+
+/* Pause continuous decorative animations when their section scrolls off-screen */
+[data-inview="false"] .animate-float,
+[data-inview="false"] .animate-float-slow,
+[data-inview="false"] .animate-ping,
+[data-inview="false"] .animate-pulse,
+[data-inview="false"] .hero-caret,
+[data-inview="false"] .marquee-track,
+[data-inview="false"] .about-id-border::before,
+[data-inview="false"] .voxel-bob,
+[data-inview="false"] .voxel-cube {
+  animation-play-state: paused !important;
+}
+
+/* ---------- Pure CSS 3D Voxel Cube (zero WebGL / zero Three.js overhead) ---------- */
+.voxel-scene {
+  width: 100%;
+  height: 100%;
+  perspective: 240px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  contain: layout style;
+}
+
+.voxel-bob {
+  width: 28px;
+  height: 28px;
+  transform-style: preserve-3d;
+  animation: voxel-bob 5.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.voxel-cube {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateX(-24deg) rotateY(32deg);
+  animation: voxel-spin var(--voxel-spin-duration, 10s) linear infinite;
+  will-change: transform;
+}
+
+.voxel-face {
+  position: absolute;
+  inset: 0;
+  border: 1.5px solid #000;
+  backface-visibility: visible;
+  box-sizing: border-box;
+}
+
+.voxel-front  { transform: translateZ(14px); }
+.voxel-back   { transform: rotateY(180deg) translateZ(14px); }
+.voxel-right  { transform: rotateY(90deg) translateZ(14px); }
+.voxel-left   { transform: rotateY(-90deg) translateZ(14px); }
+.voxel-top    { transform: rotateX(90deg) translateZ(14px); }
+.voxel-bottom { transform: rotateX(-90deg) translateZ(14px); }
+
+@keyframes voxel-spin {
+  from { transform: rotateX(-24deg) rotateY(0deg); }
+  to   { transform: rotateX(-24deg) rotateY(360deg); }
+}
+
+@keyframes voxel-bob {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50%      { transform: translate3d(0, -3px, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .voxel-bob,
+  .voxel-cube {
+    animation: none !important;
+  }
 }
 
 @keyframes about-border-spin {
@@ -457,12 +533,14 @@ h4 {
 .marquee-shell {
   mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
   -webkit-mask-image: linear-gradient(to right, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  contain: layout style paint;
 }
 
 .marquee-track {
   display: flex;
   width: max-content;
   will-change: transform;
+  transform: translate3d(0, 0, 0);
   animation-duration: var(--marquee-duration, 48s);
   animation-timing-function: linear;
   animation-iteration-count: infinite;
@@ -474,6 +552,7 @@ h4 {
   gap: 1rem;
   padding-right: 1rem;
   flex-shrink: 0;
+  contain: layout style paint;
 }
 
 .marquee-shell:hover .marquee-track {

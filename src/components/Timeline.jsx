@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { experienceEducation } from "../data/profile";
@@ -38,9 +38,21 @@ function getEntryMeta(type = "") {
   };
 }
 
-export default function Timeline() {
+function Timeline() {
   const sectionRef = useRef(null);
   const railProgressRef = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "120px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   useEffect(() => {
     const section = sectionRef.current;
@@ -101,6 +113,7 @@ export default function Timeline() {
     <section
       id="experience"
       ref={sectionRef}
+      data-inview={inView ? "true" : "false"}
       className="relative py-16 sm:py-20 px-5 sm:px-6 bg-obsidian-panel/40 border-t border-obsidian-line/40 overflow-hidden"
     >
       {/* Subtle emerald radial background glow */}
@@ -169,7 +182,7 @@ export default function Timeline() {
           <div
             ref={railProgressRef}
             aria-hidden="true"
-            className="absolute left-[15px] sm:left-[19px] top-5 bottom-5 w-[2px] origin-top bg-gradient-to-b from-emerald-glow via-diamond/80 to-emerald-glow/40 shadow-[0_0_10px_rgba(52,211,153,0.45)]"
+            className="absolute left-[15px] sm:left-[19px] top-5 bottom-5 w-[2px] origin-top will-change-transform bg-gradient-to-b from-emerald-glow via-diamond/80 to-emerald-glow/40 shadow-[0_0_10px_rgba(52,211,153,0.45)]"
           />
 
           {experienceEducation.map((item) => {
@@ -276,3 +289,5 @@ export default function Timeline() {
     </section>
   );
 }
+
+export default memo(Timeline);

@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
-import emailjs from "@emailjs/browser";
 import { profile, resumeAvailable } from "../data/profile";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
 import { MdEmail } from "react-icons/md";
@@ -72,10 +71,23 @@ function validateForm(values) {
   return next;
 }
 
-export default function Contact() {
+function Contact() {
   const sectionRef = useRef(null);
   const submittingRef = useRef(false);
   const copyTimerRef = useRef(null);
+  const [inView, setInView] = useState(false);
+
+  // Pause decorative ping & float animations when Contact is off-screen
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "120px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const [form, setForm] = useState(initialForm);
   const [errors, setErrors] = useState({});
@@ -184,6 +196,7 @@ export default function Contact() {
     setStatus("sending");
 
     try {
+      const { default: emailjs } = await import("@emailjs/browser");
       await emailjs.send(
         EMAILJS_SERVICE_ID,
         EMAILJS_TEMPLATE_ID,
@@ -224,6 +237,7 @@ export default function Contact() {
     <section
       id="contact"
       ref={sectionRef}
+      data-inview={inView ? "true" : "false"}
       className="relative py-16 sm:py-20 px-5 sm:px-6 bg-obsidian-panel/60 border-t border-obsidian-line/40 overflow-hidden"
     >
       {/* Subtle emerald radial background glow */}
@@ -324,7 +338,7 @@ export default function Contact() {
                     data-cursor-hover
                     aria-label={copied ? "Email copied to clipboard" : "Copy email address"}
                     title={copied ? "Copied!" : "Copy email"}
-                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2 border text-[11px] font-body font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
+                    className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-2 border text-[11px] font-body font-medium transition-[color,background-color,border-color] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
                       copied
                         ? "bg-emerald-glow/15 border-emerald-glow/60 text-emerald-glow"
                         : "bg-obsidian border-obsidian-line text-bone-dim hover:text-emerald-glow hover:border-emerald-glow/50"
@@ -632,7 +646,7 @@ export default function Contact() {
                       <a
                         href={buildMailtoHref()}
                         data-cursor-hover
-                        className="inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-glow text-obsidian px-3 py-1.5 hover:brightness-110 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
+                        className="inline-flex items-center gap-1.5 text-xs font-semibold bg-emerald-glow text-obsidian px-3 py-1.5 hover:brightness-110 transition-[filter] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow"
                       >
                         <MdEmail size={14} />
                         <span>Open in Email App</span>
@@ -658,7 +672,7 @@ export default function Contact() {
   );
 }
 
-function Field({
+const Field = memo(function Field({
   id,
   name,
   label,
@@ -705,4 +719,6 @@ function Field({
       )}
     </div>
   );
-}
+});
+
+export default memo(Contact);

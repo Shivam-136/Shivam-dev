@@ -1,46 +1,88 @@
-import { useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { navLinks, profile } from "../data/profile";
 import { FiCommand, FiVolume2, FiVolumeX, FiMenu, FiX } from "react-icons/fi";
 import { isMuted, toggleMuted, onMuteChange } from "../utils/sound";
 import { smoothScrollTo } from "../utils/scroll";
 
-export default function Navbar({ onOpenPalette }) {
+const SECTION_IDS = ["hero", ...navLinks.map((l) => l.href.replace("#", ""))];
+
+function Navbar({ onOpenPalette }) {
   const [scrolled, setScrolled] = useState(false);
-  const [progress, setProgress] = useState(0);
   const [muted, setMutedState] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeSection, setActiveSection] = useState("hero");
+  const progressBarRef = useRef(null);
 
-  // Scroll depth & progress bar
+  // GPU-composited scroll progress bar (scaleX) & throttled header state
+  // Zero React re-renders per scroll pixel and zero layout reads inside scroll handler
   useEffect(() => {
-    const onScroll = () => {
-      const h = document.documentElement;
-      const scrollTop = h.scrollTop || document.body.scrollTop;
-      const height = h.scrollHeight - h.clientHeight;
-      setScrolled(scrollTop > 24);
-      setProgress(height > 0 ? (scrollTop / height) * 100 : 0);
+    let maxScroll = Math.max(
+      0,
+      document.documentElement.scrollHeight - window.innerHeight
+    );
+    let rafId = 0;
+
+    const updateBounds = () => {
+      maxScroll = Math.max(
+        0,
+        document.documentElement.scrollHeight - window.innerHeight
+      );
     };
+
+    const paintScroll = () => {
+      rafId = 0;
+      const scrollTop = window.scrollY || document.documentElement.scrollTop || 0;
+      const nextScrolled = scrollTop > 24;
+      setScrolled((prev) => (prev === nextScrolled ? prev : nextScrolled));
+
+      const bar = progressBarRef.current;
+      if (bar) {
+        const ratio = maxScroll > 0 ? Math.min(1, Math.max(0, scrollTop / maxScroll)) : 0;
+        bar.style.transform = `scaleX(${ratio})`;
+      }
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(paintScroll);
+    };
+
+    const onResize = () => {
+      updateBounds();
+      onScroll();
+    };
+
+    const docObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(() => {
+            updateBounds();
+            onScroll();
+          })
+        : null;
+    docObserver?.observe(document.body);
+
     window.addEventListener("scroll", onScroll, { passive: true });
-    onScroll();
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onResize, { passive: true });
+    paintScroll();
+
+    return () => {
+      if (rafId) cancelAnimationFrame(rafId);
+      docObserver?.disconnect();
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
-  // Active section scroll spy
+  // Active section scroll spy (re-attaches if lazy sections mount later)
   useEffect(() => {
-    const sectionIds = ["hero", ...navLinks.map((l) => l.href.replace("#", ""))];
-    const elements = sectionIds
-      .map((id) => document.getElementById(id))
-      .filter(Boolean);
-
-    if (elements.length === 0) return;
-
+    const observed = new Set();
     const observer = new IntersectionObserver(
       (entries) => {
-        entries.forEach((entry) => {
+        for (let i = 0; i < entries.length; i++) {
+          const entry = entries[i];
           if (entry.isIntersecting) {
             setActiveSection(entry.target.id);
           }
-        });
+        }
       },
       {
         rootMargin: "-20% 0px -60% 0px",
@@ -48,44 +90,68 @@ export default function Navbar({ onOpenPalette }) {
       }
     );
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+    const scanSections = () => {
+      for (let i = 0; i < SECTION_IDS.length; i++) {
+        const el = document.getElementById(SECTION_IDS[i]);
+        if (el && !observed.has(el)) {
+          observed.add(el);
+          observer.observe(el);
+        }
+      }
+    };
+
+    scanSections();
+    const mo =
+      typeof MutationObserver !== "undefined"
+        ? new MutationObserver(scanSections)
+        : null;
+    const mainEl = document.querySelector("main");
+    if (mo && mainEl && observed.size < SECTION_IDS.length) {
+      mo.observe(mainEl, { childList: true });
+    }
+
+    return () => {
+      mo?.disconnect();
+      observer.disconnect();
+    };
   }, []);
 
   useEffect(() => {
     setMutedState(isMuted());
-    const unsubscribe = onMuteChange(setMutedState);
-    return unsubscribe;
+    return onMuteChange(setMutedState);
   }, []);
 
   // Lock body scroll while mobile menu is open
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? "hidden" : "";
+    if (!mobileOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = prev;
     };
   }, [mobileOpen]);
 
-  function handleMobileLink(href) {
+  const handleMobileLink = useCallback((href) => {
     setMobileOpen(false);
     smoothScrollTo(href);
-  }
+  }, []);
 
   return (
     <header className="fixed top-0 inset-x-0 z-50">
-      {/* Scroll indicator */}
-      <div className="h-[2px] bg-obsidian-line">
+      {/* GPU-composited scroll progress indicator */}
+      <div className="h-[2px] bg-obsidian-line overflow-hidden">
         <div
-          className="h-full bg-gradient-to-r from-emerald-glow via-diamond to-emerald-glow transition-[width] duration-100 ease-out"
-          style={{ width: `${progress}%` }}
+          ref={progressBarRef}
+          className="h-full w-full origin-left bg-gradient-to-r from-emerald-glow via-diamond to-emerald-glow will-change-transform"
+          style={{ transform: "scaleX(0)" }}
         />
       </div>
 
       <nav
         aria-label="Main Navigation"
-        className={`max-w-6xl flex items-center justify-between px-4 sm:px-6 transition-all duration-300 ease-out ${
+        className={`max-w-6xl flex items-center justify-between px-4 sm:px-6 transition-[margin,padding,background-color,border-color,box-shadow,border-radius] duration-300 ease-out ${
           scrolled
-            ? "mx-3 sm:mx-4 lg:mx-auto mt-2.5 py-2.5 rounded-2xl bg-[#0D1410]/75 backdrop-blur-xl border border-emerald-glow/20 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(236,243,236,0.08)]"
+            ? "mx-3 sm:mx-4 lg:mx-auto mt-2.5 py-2.5 rounded-2xl bg-[#0D1410]/85 backdrop-blur-md border border-emerald-glow/20 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(236,243,236,0.08)]"
             : "mx-auto py-3.5 border border-transparent"
         }`}
       >
@@ -119,7 +185,7 @@ export default function Navbar({ onOpenPalette }) {
                     smoothScrollTo(l.href);
                   }}
                   data-cursor-hover
-                  className={`relative px-3 py-1.5 rounded-lg transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
+                  className={`relative px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
                     isActive
                       ? "text-emerald-glow font-medium bg-emerald-glow/10"
                       : "text-bone-dim hover:text-bone hover:bg-obsidian-alt/60"
@@ -192,7 +258,7 @@ export default function Navbar({ onOpenPalette }) {
       {/* Mobile dropdown menu */}
       {mobileOpen && (
         <div
-          className="md:hidden fixed inset-0 top-0 z-40 bg-obsidian/85 backdrop-blur-md"
+          className="md:hidden fixed inset-0 top-0 z-40 bg-obsidian/85 backdrop-blur-sm"
           onClick={() => setMobileOpen(false)}
         >
           <div
@@ -229,3 +295,5 @@ export default function Navbar({ onOpenPalette }) {
     </header>
   );
 }
+
+export default memo(Navbar);

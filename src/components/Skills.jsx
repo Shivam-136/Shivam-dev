@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import MarqueeRow from "./MarqueeRow";
@@ -42,11 +42,24 @@ function getDesktopCardPlacement(index, total) {
   return "lg:col-span-2";
 }
 
-export default function Skills() {
+function Skills() {
   const sectionRef = useRef(null);
   const gridRef = useRef(null);
   const hasMountedRef = useRef(false);
   const [selectedCategory, setSelectedCategory] = useState("all");
+  const [inView, setInView] = useState(false);
+
+  // Pause continuous marquee & floating accents when Skills leaves the viewport
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "150px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const displayedCategories = useMemo(
     () =>
@@ -131,6 +144,7 @@ export default function Skills() {
     <section
       id="skills"
       ref={sectionRef}
+      data-inview={inView ? "true" : "false"}
       className="relative py-16 sm:py-20 bg-obsidian/95 border-t border-obsidian-line/40 overflow-hidden"
     >
       {/* Subtle emerald radial background glow */}
@@ -194,7 +208,7 @@ export default function Skills() {
             aria-selected={selectedCategory === "all"}
             data-cursor-hover
             onClick={() => setSelectedCategory("all")}
-            className={`skill-filter-btn px-3 py-1.5 text-xs font-body font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
+            className={`skill-filter-btn px-3 py-1.5 text-xs font-body font-medium transition-[color,background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
               selectedCategory === "all"
                 ? "is-active bg-emerald-glow text-obsidian font-semibold"
                 : "bg-obsidian-panel text-bone-dim hover:text-bone border border-obsidian-line hover:border-emerald-glow/50"
@@ -220,7 +234,7 @@ export default function Skills() {
                 aria-selected={isActive}
                 data-cursor-hover
                 onClick={() => setSelectedCategory(cat.categoryKey)}
-                className={`skill-filter-btn px-3 py-1.5 text-xs font-body font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
+                className={`skill-filter-btn px-3 py-1.5 text-xs font-body font-medium transition-[color,background-color,border-color,box-shadow] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian ${
                   isActive
                     ? "is-active bg-emerald-glow text-obsidian font-semibold"
                     : "bg-obsidian-panel text-bone-dim hover:text-bone border border-obsidian-line hover:border-emerald-glow/50"
@@ -283,7 +297,7 @@ export default function Skills() {
                     return (
                       <div
                         key={skillName}
-                        className="inline-flex items-center gap-2 min-h-[30px] bg-obsidian-alt/90 border border-obsidian-line hover:border-emerald-glow/55 hover:bg-emerald-glow/10 px-2.5 py-1 transition-all duration-200 group/chip"
+                        className="inline-flex items-center gap-2 min-h-[30px] bg-obsidian-alt/90 border border-obsidian-line hover:border-emerald-glow/55 hover:bg-emerald-glow/10 px-2.5 py-1 transition-[color,background-color,border-color] duration-200 group/chip"
                       >
                         <Icon
                           size={15}
@@ -311,3 +325,5 @@ export default function Skills() {
     </section>
   );
 }
+
+export default memo(Skills);

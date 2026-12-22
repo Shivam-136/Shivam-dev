@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { profile, stats, showPlaceholders } from "../data/profile";
@@ -28,11 +28,24 @@ const CORE_FOCUS = [
 
 const STAT_ICONS = [FiLayers, FiFolder, FiClock, FiTrendingUp];
 
-export default function About() {
+function About() {
   const sectionRef = useRef(null);
   const idCardRef = useRef(null);
   const numRefs = useRef([]);
   const [imgError, setImgError] = useState(false);
+  const [inView, setInView] = useState(false);
+
+  // Pause continuous ID border conic-gradient spin when section is off-screen
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "120px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Smooth scroll reveal + number-counting animations (respects prefers-reduced-motion)
   useEffect(() => {
@@ -85,6 +98,7 @@ export default function About() {
         if (!el || !stats[i]) return;
         const target = stats[i].value;
         const counter = { val: 0 };
+        let lastInt = 0;
         el.textContent = "0";
 
         ScrollTrigger.create({
@@ -98,7 +112,11 @@ export default function About() {
               delay: i * 0.08,
               ease: "power2.out",
               onUpdate: () => {
-                el.textContent = Math.floor(counter.val).toLocaleString();
+                const next = Math.floor(counter.val);
+                if (next !== lastInt) {
+                  lastInt = next;
+                  el.textContent = next.toLocaleString();
+                }
               },
               onComplete: () => {
                 el.textContent = target.toLocaleString();
@@ -130,8 +148,15 @@ export default function About() {
 
     gsap.set(card, { transformPerspective: 900, transformStyle: "preserve-3d" });
 
+    let rect = null;
+    const invalidateRect = () => {
+      rect = null;
+    };
+    const onEnter = () => {
+      rect = card.getBoundingClientRect();
+    };
     const onMove = (e) => {
-      const rect = card.getBoundingClientRect();
+      if (!rect) rect = card.getBoundingClientRect();
       const x = (e.clientX - rect.left) / rect.width - 0.5;
       const y = (e.clientY - rect.top) / rect.height - 0.5;
       rotY(x * 10);
@@ -139,15 +164,22 @@ export default function About() {
     };
 
     const onLeave = () => {
+      rect = null;
       rotX(0);
       rotY(0);
     };
 
-    card.addEventListener("mousemove", onMove);
+    card.addEventListener("mouseenter", onEnter, { passive: true });
+    card.addEventListener("mousemove", onMove, { passive: true });
     card.addEventListener("mouseleave", onLeave);
+    window.addEventListener("scroll", invalidateRect, { passive: true });
+    window.addEventListener("resize", invalidateRect, { passive: true });
     return () => {
+      card.removeEventListener("mouseenter", onEnter);
       card.removeEventListener("mousemove", onMove);
       card.removeEventListener("mouseleave", onLeave);
+      window.removeEventListener("scroll", invalidateRect);
+      window.removeEventListener("resize", invalidateRect);
       gsap.set(card, { clearProps: "transform" });
     };
   }, []);
@@ -156,6 +188,7 @@ export default function About() {
     <section
       id="about"
       ref={sectionRef}
+      data-inview={inView ? "true" : "false"}
       className="relative py-24 sm:py-28 px-5 sm:px-6 bg-obsidian/95 border-t border-obsidian-line/40 overflow-hidden"
     >
       {/* Subtle emerald radial background glow */}
@@ -391,7 +424,7 @@ export default function About() {
             return (
               <div
                 key={s.label}
-                className="about-stat-card glass pixel-border group relative p-5 sm:p-6 text-center transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_34px_-16px_rgba(52,211,153,0.45)]"
+                className="about-stat-card glass pixel-border group relative p-5 sm:p-6 text-center transition-[transform,box-shadow] duration-200 hover:-translate-y-1 hover:shadow-[0_14px_34px_-16px_rgba(52,211,153,0.45)]"
               >
                 <span
                   aria-hidden="true"
@@ -420,3 +453,5 @@ export default function About() {
     </section>
   );
 }
+
+export default memo(About);

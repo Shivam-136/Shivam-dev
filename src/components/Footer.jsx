@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { navLinks, profile } from "../data/profile";
 import { FiArrowUp, FiGithub, FiLinkedin, FiMail } from "react-icons/fi";
 import { smoothScrollTo } from "../utils/scroll";
@@ -12,7 +13,7 @@ function scrollToTop() {
   }
 }
 
-export default function Footer({ className = "" }) {
+function Footer({ className = "" }) {
   return (
     <footer
       className={`relative border-t border-obsidian-line bg-obsidian pt-12 pb-9 px-5 sm:px-6 overflow-x-clip ${className}`}
@@ -196,3 +197,5 @@ function FooterIconLink({
     </a>
   );
 }
+
+export default memo(Footer);

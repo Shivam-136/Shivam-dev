@@ -27,10 +27,10 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     const renderer = new THREE.WebGLRenderer({
       antialias: true,
       alpha: true,
-      powerPreference: "high-performance",
+      powerPreference: "default",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
@@ -48,7 +48,8 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
     keyLight.position.set(4, 6, 4);
     keyLight.castShadow = true;
-    keyLight.shadow.mapSize.set(512, 512);
+    // 256x256 soft shadow map cuts shadow pass cost by 4x while staying soft
+    keyLight.shadow.mapSize.set(256, 256);
     keyLight.shadow.camera.near = 1;
     keyLight.shadow.camera.far = 16;
     const d = 2.6;
@@ -199,12 +200,19 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
 
     let mouseX = 0;
     let mouseY = 0;
+    let vw = window.innerWidth || 1;
+    let vh = window.innerHeight || 1;
+    function onWindowResize() {
+      vw = window.innerWidth || 1;
+      vh = window.innerHeight || 1;
+    }
     function onMouseMove(e) {
-      mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
-      mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      mouseX = (e.clientX / vw - 0.5) * 2;
+      mouseY = (e.clientY / vh - 0.5) * 2;
     }
     if (!reduced) {
       window.addEventListener("mousemove", onMouseMove, { passive: true });
+      window.addEventListener("resize", onWindowResize, { passive: true });
     }
 
     // Initial resting orientation
@@ -218,15 +226,31 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
       renderer.render(scene, camera);
     }
 
-    let frameId;
-    let isPaused = false;
+    let frameId = 0;
+    let isHidden = document.hidden;
+    let isInView = true;
+    let contextLost = false;
     let lastTime = 0;
     const clock = new THREE.Clock();
 
+    function stopLoop() {
+      if (frameId) {
+        cancelAnimationFrame(frameId);
+        frameId = 0;
+      }
+    }
+
+    function startLoop() {
+      if (reduced || frameId || isHidden || !isInView || contextLost) return;
+      lastTime = clock.getElapsedTime();
+      frameId = requestAnimationFrame(animate);
+    }
+
     function animate() {
-      if (isPaused) return;
+      frameId = 0;
+      if (isHidden || !isInView || contextLost) return;
       const t = clock.getElapsedTime();
-      const dt = Math.min(t - lastTime, 0.05);
+      const dt = Math.min(Math.max(t - lastTime, 0), 0.05);
       lastTime = t;
 
       // Smooth frame-rate-independent rotation + gentle mouse tilt inertia
@@ -288,20 +312,43 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     }
 
     function onVisibilityChange() {
-      if (reduced) return;
-      if (document.hidden) {
-        isPaused = true;
-        cancelAnimationFrame(frameId);
-      } else {
-        isPaused = false;
-        lastTime = clock.getElapsedTime();
-        frameId = requestAnimationFrame(animate);
-      }
+      isHidden = document.hidden;
+      if (isHidden) stopLoop();
+      else startLoop();
+    }
+
+    function onContextLost(e) {
+      e.preventDefault();
+      contextLost = true;
+      stopLoop();
+    }
+
+    function onContextRestored() {
+      contextLost = false;
+      if (reduced) renderer.render(scene, camera);
+      else startLoop();
+    }
+
+    renderer.domElement.addEventListener("webglcontextlost", onContextLost, false);
+    renderer.domElement.addEventListener("webglcontextrestored", onContextRestored, false);
+
+    // Pause WebGL render loop whenever the hero block scrolls off-screen
+    let io = null;
+    if (!reduced && typeof IntersectionObserver !== "undefined") {
+      io = new IntersectionObserver(
+        ([entry]) => {
+          isInView = entry.isIntersecting;
+          if (isInView) startLoop();
+          else stopLoop();
+        },
+        { rootMargin: "120px" }
+      );
+      io.observe(mount);
     }
 
     if (!reduced) {
       document.addEventListener("visibilitychange", onVisibilityChange);
-      frameId = requestAnimationFrame(animate);
+      startLoop();
     }
 
     function handleResize() {
@@ -317,9 +364,15 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     resizeObserver.observe(mount);
 
     return () => {
-      cancelAnimationFrame(frameId);
+      stopLoop();
+      io?.disconnect();
       document.removeEventListener("visibilitychange", onVisibilityChange);
-      if (!reduced) window.removeEventListener("mousemove", onMouseMove);
+      renderer.domElement.removeEventListener("webglcontextlost", onContextLost);
+      renderer.domElement.removeEventListener("webglcontextrestored", onContextRestored);
+      if (!reduced) {
+        window.removeEventListener("mousemove", onMouseMove);
+        window.removeEventListener("resize", onWindowResize);
+      }
       if (interactive) mount.removeEventListener("pointerdown", onClick);
       resizeObserver.disconnect();
 

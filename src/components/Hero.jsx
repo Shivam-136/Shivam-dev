@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { memo, useEffect, useRef, useState, lazy, Suspense } from "react";
 import gsap from "gsap";
 import { profile, resumeAvailable } from "../data/profile";
 import { FiDownload, FiArrowRight } from "react-icons/fi";
@@ -19,12 +19,83 @@ const DELETE_SPEED_MS = 34;
 const HOLD_FULL_MS = 1800;
 const HOLD_EMPTY_MS = 320;
 
-export default function Hero() {
+const RoleTypewriter = memo(function RoleTypewriter({ prefersReducedMotion, active }) {
+  const [roleText, setRoleText] = useState(ROLES[0]);
+
+  useEffect(() => {
+    if (prefersReducedMotion) {
+      setRoleText(ROLES[0]);
+      return;
+    }
+    if (!active) return;
+
+    let mounted = true;
+    let roleIndex = 0;
+    let timer;
+
+    const wait = (ms) =>
+      new Promise((resolve) => {
+        timer = setTimeout(resolve, ms);
+      });
+
+    async function typeLoop() {
+      setRoleText(ROLES[0]);
+      await wait(HOLD_FULL_MS);
+
+      while (mounted) {
+        if (document.hidden) {
+          await wait(400);
+          continue;
+        }
+        const currentWord = ROLES[roleIndex % ROLES.length];
+        for (let i = currentWord.length - 1; i >= 0; i--) {
+          if (!mounted) return;
+          setRoleText(currentWord.slice(0, i));
+          await wait(DELETE_SPEED_MS);
+        }
+
+        await wait(HOLD_EMPTY_MS);
+        roleIndex = (roleIndex + 1) % ROLES.length;
+
+        const nextWord = ROLES[roleIndex];
+        for (let i = 1; i <= nextWord.length; i++) {
+          if (!mounted) return;
+          setRoleText(nextWord.slice(0, i));
+          await wait(TYPE_SPEED_MS);
+        }
+
+        await wait(HOLD_FULL_MS);
+      }
+    }
+
+    typeLoop();
+    return () => {
+      mounted = false;
+      clearTimeout(timer);
+    };
+  }, [prefersReducedMotion, active]);
+
+  return <span>{roleText}</span>;
+});
+
+function Hero() {
   const heroRef = useRef(null);
   const layersRef = useRef([]);
-  const [roleText, setRoleText] = useState(ROLES[0]);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
   const [canLoad3DBlock, setCanLoad3DBlock] = useState(false);
+  const [inView, setInView] = useState(true);
+
+  // Track whether Hero is in the viewport to pause decorative animations & typewriter
+  useEffect(() => {
+    const el = heroRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { rootMargin: "120px" }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   // Track prefers-reduced-motion dynamically
   useEffect(() => {
@@ -35,16 +106,31 @@ export default function Hero() {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Lazy-load Three.js cube after first paint on tablet/desktop without reduced-motion
+  // Lazy-load Three.js cube during browser idle time on tablet/desktop without reduced-motion
   useEffect(() => {
     const mqDesktop = window.matchMedia("(min-width: 768px)");
     const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let timer;
+    let timer = 0;
+    let idleId = 0;
+
+    const cancelPending = () => {
+      if (idleId && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+        idleId = 0;
+      }
+      clearTimeout(timer);
+      timer = 0;
+    };
 
     const evaluate = () => {
-      clearTimeout(timer);
+      cancelPending();
       if (mqDesktop.matches && !mqReduced.matches) {
-        timer = setTimeout(() => setCanLoad3DBlock(true), 300);
+        const load = () => setCanLoad3DBlock(true);
+        if (typeof window.requestIdleCallback === "function") {
+          idleId = window.requestIdleCallback(load, { timeout: 1200 });
+        } else {
+          timer = setTimeout(load, 400);
+        }
       } else {
         setCanLoad3DBlock(false);
       }
@@ -54,7 +140,7 @@ export default function Hero() {
     mqDesktop.addEventListener("change", evaluate);
     mqReduced.addEventListener("change", evaluate);
     return () => {
-      clearTimeout(timer);
+      cancelPending();
       mqDesktop.removeEventListener("change", evaluate);
       mqReduced.removeEventListener("change", evaluate);
     };
@@ -118,56 +204,6 @@ export default function Hero() {
     return () => ctx.revert();
   }, [prefersReducedMotion]);
 
-  // Smooth typewriter cycling through developer roles
-  useEffect(() => {
-    if (prefersReducedMotion) {
-      setRoleText(ROLES[0]);
-      return;
-    }
-
-    let mounted = true;
-    let roleIndex = 0;
-    let timer;
-
-    const wait = (ms) =>
-      new Promise((resolve) => {
-        timer = setTimeout(resolve, ms);
-      });
-
-    async function typeLoop() {
-      // Brief pause on the initial SSR-friendly role before cycling
-      setRoleText(ROLES[0]);
-      await wait(HOLD_FULL_MS);
-
-      while (mounted) {
-        const currentWord = ROLES[roleIndex % ROLES.length];
-        for (let i = currentWord.length - 1; i >= 0; i--) {
-          if (!mounted) return;
-          setRoleText(currentWord.slice(0, i));
-          await wait(DELETE_SPEED_MS);
-        }
-
-        await wait(HOLD_EMPTY_MS);
-        roleIndex = (roleIndex + 1) % ROLES.length;
-
-        const nextWord = ROLES[roleIndex];
-        for (let i = 1; i <= nextWord.length; i++) {
-          if (!mounted) return;
-          setRoleText(nextWord.slice(0, i));
-          await wait(TYPE_SPEED_MS);
-        }
-
-        await wait(HOLD_FULL_MS);
-      }
-    }
-
-    typeLoop();
-    return () => {
-      mounted = false;
-      clearTimeout(timer);
-    };
-  }, [prefersReducedMotion]);
-
   // Subtle GPU-accelerated mouse-responsive parallax
   useEffect(() => {
     if (prefersReducedMotion) return;
@@ -186,9 +222,16 @@ export default function Hero() {
 
     if (!movers.length) return;
 
+    let vw = window.innerWidth || 1;
+    let vh = window.innerHeight || 1;
+    const onResize = () => {
+      vw = window.innerWidth || 1;
+      vh = window.innerHeight || 1;
+    };
+
     const onMove = (e) => {
-      const x = (e.clientX / window.innerWidth - 0.5) * 2;
-      const y = (e.clientY / window.innerHeight - 0.5) * 2;
+      const x = (e.clientX / vw - 0.5) * 2;
+      const y = (e.clientY / vh - 0.5) * 2;
       movers.forEach(({ depth, xTo, yTo }) => {
         xTo(x * 16 * depth);
         yTo(y * 12 * depth);
@@ -202,9 +245,11 @@ export default function Hero() {
       });
     };
 
+    window.addEventListener("resize", onResize, { passive: true });
     el.addEventListener("mousemove", onMove, { passive: true });
     el.addEventListener("mouseleave", onLeave);
     return () => {
+      window.removeEventListener("resize", onResize);
       el.removeEventListener("mousemove", onMove);
       el.removeEventListener("mouseleave", onLeave);
       layersRef.current.forEach((layer) => {
@@ -217,6 +262,7 @@ export default function Hero() {
     <section
       id="hero"
       ref={heroRef}
+      data-inview={inView ? "true" : "false"}
       className="relative min-h-[100svh] flex flex-col items-center justify-center overflow-hidden bg-obsidian/90 pt-32 pb-24 sm:pt-28 lg:pt-20 lg:pb-20"
     >
       {/* Subtle radial-masked pixel grid background */}
@@ -252,15 +298,16 @@ export default function Hero() {
         className="absolute top-24 left-[6%] sm:left-auto sm:right-[14%] lg:top-24 lg:right-[14%] pointer-events-none z-0 opacity-85 will-change-transform"
       >
         <div
-          className="animate-float-slow scale-[0.55] sm:scale-75 lg:scale-95 origin-top-left sm:origin-center"
+          className="animate-float-slow scale-[0.55] sm:scale-75 lg:scale-95 origin-top-left sm:origin-center will-change-transform"
           style={{
             imageRendering: "pixelated",
-            filter: "drop-shadow(0 0 18px rgba(94,234,212,0.28))",
           }}
         >
           <div
             className="relative w-14 h-14 bg-diamond"
-            style={{ boxShadow: "0 0 0 2px #000" }}
+            style={{
+              boxShadow: "0 0 0 2px #000, 0 0 28px rgba(94,234,212,0.32)",
+            }}
           >
             <div
               className="absolute -top-3 left-3 w-8 h-3 bg-diamond"
@@ -339,7 +386,7 @@ export default function Hero() {
             aria-hidden="true"
             className="hero-title-line mt-4 min-h-[1.5em] flex items-center justify-center text-lg sm:text-2xl md:text-[1.75rem] font-medium tracking-[-0.01em] text-emerald-glow"
           >
-            <span>{roleText}</span>
+            <RoleTypewriter prefersReducedMotion={prefersReducedMotion} active={inView} />
             <span
               className={`inline-block w-[3px] h-[0.95em] bg-emerald-glow ml-1.5 align-middle shadow-[0_0_10px_rgba(52,211,153,0.75)] ${
                 prefersReducedMotion ? "opacity-90" : "hero-caret"
@@ -428,3 +475,5 @@ function FloatingBlock({ size = 44 }) {
     </div>
   );
 }
+
+export default memo(Hero);
