@@ -11,12 +11,14 @@ function fovForAspect(aspect) {
 }
 
 /**
- * Ambient 3D floating cube background optimized with InstancedMesh:
- * collapses 42 Mesh + 42 LineSegments (84 draw calls & 42 materials)
- * into a single InstancedMesh draw call, caches maxScroll to eliminate
- * forced layout reads inside rAF, and pauses cleanly when hidden.
+ * Ambient 3D floating cube background optimized for capable desktop GPUs:
+ * - Single InstancedMesh draw call (no per-cube Mesh/LineSegments overhead)
+ * - Depth & stencil buffers disabled (additive translucent cubes, depthWrite: false)
+ * - Lower internal resolution (DPR 1.0 on high, 0.75 on medium) to slash fill rate
+ * - Frame-rate capped (30 FPS on high, 20 FPS on medium) — visually silky for slow drift
+ * - Cached maxScroll via ResizeObserver(document.body), pauses on hidden tab / reduced motion
  */
-function ThreeAmbientBackground() {
+function ThreeAmbientBackground({ tier = "high" }) {
   const mountRef = useRef(null);
 
   useEffect(() => {
@@ -25,6 +27,11 @@ function ThreeAmbientBackground() {
 
     const reducedMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     if (reducedMq.matches) return;
+
+    const isMedium = tier === "medium";
+    const TARGET_INTERVAL_MS = isMedium ? 50 : 33; // ~20 FPS medium, ~30 FPS high
+    const PIXEL_RATIO = isMedium ? 0.75 : 1;
+    const COUNT = isMedium ? 20 : 34;
 
     let width = window.innerWidth;
     let height = window.innerHeight;
@@ -45,17 +52,16 @@ function ThreeAmbientBackground() {
     const renderer = new THREE.WebGLRenderer({
       antialias: false,
       alpha: true,
+      depth: false,
+      stencil: false,
+      preserveDrawingBuffer: false,
       powerPreference: "default",
     });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(PIXEL_RATIO);
+    renderer.setSize(width, height, false);
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
     mount.appendChild(renderer.domElement);
-
-    const isSmallScreen = width < 640;
-    const lowCores =
-      typeof navigator.hardwareConcurrency === "number" &&
-      navigator.hardwareConcurrency <= 4;
-    const COUNT = isSmallScreen ? 20 : lowCores ? 26 : 38;
 
     const geometry = new THREE.BoxGeometry(0.55, 0.55, 0.55);
     const material = new THREE.MeshBasicMaterial({
@@ -64,9 +70,11 @@ function ThreeAmbientBackground() {
       opacity: 0.22,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
+      depthTest: false,
     });
 
     const instanced = new THREE.InstancedMesh(geometry, material, COUNT);
+    instanced.frustumCulled = false;
     instanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
 
     const group = new THREE.Group();
@@ -75,7 +83,6 @@ function ThreeAmbientBackground() {
     const shards = [];
 
     for (let i = 0; i < COUNT; i++) {
-      // Scale luminance per instance to preserve subtle opacity variation in 1 draw call
       const brightness = 0.65 + Math.random() * 0.5;
       color.setHex(PALETTE[i % PALETTE.length]).multiplyScalar(brightness);
       instanced.setColorAt(i, color);
@@ -134,16 +141,24 @@ function ThreeAmbientBackground() {
     let frameId = 0;
     let isPaused = document.hidden;
     let contextLost = false;
+    let lastRenderMs = 0;
     let lastTime = 0;
 
-    function animate() {
+    function animate(now) {
       frameId = 0;
       if (isPaused || contextLost || reducedMq.matches) return;
 
+      // Throttle GPU rendering to 30 FPS (high) / 20 FPS (medium)
+      if (now - lastRenderMs < TARGET_INTERVAL_MS) {
+        frameId = requestAnimationFrame(animate);
+        return;
+      }
+      lastRenderMs = now;
+
       const t = clock.getElapsedTime();
-      const dt = Math.min(Math.max(t - lastTime, 0), 0.05);
+      const dt = Math.min(Math.max(t - lastTime, 0), 0.08);
       lastTime = t;
-      const dtScale = dt * 60; // preserve original visual speed independent of refresh rate
+      const dtScale = dt * 60;
 
       for (let i = 0; i < shards.length; i++) {
         const s = shards[i];
@@ -175,6 +190,7 @@ function ThreeAmbientBackground() {
     function start() {
       if (!frameId && !isPaused && !contextLost && !reducedMq.matches) {
         lastTime = clock.getElapsedTime();
+        lastRenderMs = 0;
         frameId = requestAnimationFrame(animate);
       }
     }
@@ -215,7 +231,7 @@ function ThreeAmbientBackground() {
       camera.aspect = width / Math.max(1, height);
       camera.fov = fovForAspect(camera.aspect);
       camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
+      renderer.setSize(width, height, false);
     }
 
     const docObserver =
@@ -254,7 +270,7 @@ function ThreeAmbientBackground() {
         mount.removeChild(renderer.domElement);
       }
     };
-  }, []);
+  }, [tier]);
 
   return (
     <div

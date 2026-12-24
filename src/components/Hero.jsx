@@ -4,6 +4,8 @@ import { profile, resumeAvailable } from "../data/profile";
 import { FiDownload, FiArrowRight } from "react-icons/fi";
 import { smoothScrollTo } from "../utils/scroll";
 import { downloadResume } from "../utils/downloadResume";
+import { getGpuTier, runAfterLoadIdle } from "../utils/gpuTier";
+import GrassBlockFallback from "./GrassBlockFallback";
 
 const MinecraftBlock3D = lazy(() => import("./MinecraftBlock3D"));
 
@@ -82,7 +84,7 @@ function Hero() {
   const heroRef = useRef(null);
   const layersRef = useRef([]);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [canLoad3DBlock, setCanLoad3DBlock] = useState(false);
+  const [blockTier, setBlockTier] = useState("fallback"); // fallback | medium | high
   const [inView, setInView] = useState(true);
 
   // Track whether Hero is in the viewport to pause decorative animations & typewriter
@@ -91,7 +93,7 @@ function Hero() {
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
-      { rootMargin: "120px" }
+      { rootMargin: "0px" }
     );
     io.observe(el);
     return () => io.disconnect();
@@ -106,34 +108,27 @@ function Hero() {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Lazy-load Three.js cube during browser idle time on tablet/desktop without reduced-motion
+  // Upgrade the lightweight CSS 3D grass block to interactive Three.js WebGL
+  // only after load + LCP settle and only on capable desktop hardware GPUs.
   useEffect(() => {
     const mqDesktop = window.matchMedia("(min-width: 768px)");
     const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let timer = 0;
-    let idleId = 0;
-
-    const cancelPending = () => {
-      if (idleId && typeof window.cancelIdleCallback === "function") {
-        window.cancelIdleCallback(idleId);
-        idleId = 0;
-      }
-      clearTimeout(timer);
-      timer = 0;
-    };
+    let cancelPending = () => {};
 
     const evaluate = () => {
       cancelPending();
-      if (mqDesktop.matches && !mqReduced.matches) {
-        const load = () => setCanLoad3DBlock(true);
-        if (typeof window.requestIdleCallback === "function") {
-          idleId = window.requestIdleCallback(load, { timeout: 1200 });
-        } else {
-          timer = setTimeout(load, 400);
-        }
-      } else {
-        setCanLoad3DBlock(false);
+      if (!mqDesktop.matches || mqReduced.matches) {
+        setBlockTier("fallback");
+        return;
       }
+      cancelPending = runAfterLoadIdle(() => {
+        const { tier } = getGpuTier();
+        if (tier === "high" || tier === "medium") {
+          setBlockTier(tier);
+        } else {
+          setBlockTier("fallback");
+        }
+      }, 1300, 2400);
     };
 
     evaluate();
@@ -146,58 +141,50 @@ function Hero() {
     };
   }, []);
 
-  // Entrance timeline (respects prefers-reduced-motion)
+  // LCP-safe entrance settle: keep H1, subtitle, and CTAs visible at opacity 1
+  // on frame 0 so the browser records LCP immediately without waiting for fade-ins.
   useEffect(() => {
     if (prefersReducedMotion) return;
 
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ delay: 0.12 });
+      const tl = gsap.timeline();
       tl.from(".hero-eyebrow", {
-        opacity: 0,
-        y: 12,
-        duration: 0.45,
+        y: 8,
+        duration: 0.35,
         ease: "power2.out",
+        clearProps: "transform",
       })
         .from(
           ".hero-title-line",
           {
-            opacity: 0,
-            y: 28,
-            stagger: 0.08,
-            duration: 0.65,
+            y: 12,
+            stagger: 0.06,
+            duration: 0.42,
             ease: "power3.out",
             clearProps: "transform",
           },
-          "-=0.2"
+          0
         )
         .from(
           ".hero-sub",
-          { opacity: 0, y: 14, duration: 0.5, ease: "power2.out" },
-          "-=0.3"
+          {
+            y: 8,
+            duration: 0.36,
+            ease: "power2.out",
+            clearProps: "transform",
+          },
+          0.06
         )
         .from(
           ".hero-cta",
           {
-            opacity: 0,
-            y: 14,
-            stagger: 0.09,
-            duration: 0.45,
+            y: 8,
+            stagger: 0.06,
+            duration: 0.34,
             ease: "power2.out",
             clearProps: "transform",
           },
-          "-=0.25"
-        )
-        .from(
-          ".hero-block",
-          {
-            opacity: 0,
-            y: 24,
-            scale: 0.9,
-            duration: 0.55,
-            ease: "power2.out",
-            clearProps: "transform",
-          },
-          "-=0.45"
+          0.1
         );
     }, heroRef);
 
@@ -352,19 +339,35 @@ function Hero() {
           data-depth="0.35"
           className="w-full h-full flex items-center justify-center will-change-transform"
         >
-          {canLoad3DBlock ? (
-            <Suspense fallback={<FloatingBlock size={52} />}>
-              <MinecraftBlock3D className="w-full h-full" />
+          {blockTier === "high" || blockTier === "medium" ? (
+            <Suspense
+              fallback={
+                <div className="hidden md:flex items-center justify-center w-full h-full">
+                  <GrassBlockFallback size={84} interactive />
+                </div>
+              }
+            >
+              <MinecraftBlock3D tier={blockTier} className="w-full h-full" />
             </Suspense>
           ) : (
-            <FloatingBlock size={44} />
+            <>
+              <span className="md:hidden">
+                <GrassBlockFallback size={40} />
+              </span>
+              <span className="hidden md:flex lg:hidden items-center justify-center">
+                <GrassBlockFallback size={64} />
+              </span>
+              <span className="hidden lg:flex items-center justify-center">
+                <GrassBlockFallback size={96} interactive />
+              </span>
+            </>
           )}
         </div>
       </div>
 
       {/* Centered Hero Content */}
       <div className="relative z-10 max-w-2xl xl:max-w-3xl text-center px-5 sm:px-8">
-        <p className="hero-eyebrow eyebrow mb-6 inline-flex items-center gap-2.5 px-4 py-1.5 bg-emerald-glow/10 border border-emerald-glow/25 rounded-full backdrop-blur-sm shadow-[0_0_24px_-8px_rgba(52,211,153,0.45)]">
+        <p className="hero-eyebrow eyebrow mb-6 inline-flex items-center gap-2.5 px-4 py-1.5 bg-[#0F1B15]/90 border border-emerald-glow/25 rounded-full shadow-[0_0_24px_-8px_rgba(52,211,153,0.45)]">
           <span className="relative flex h-2 w-2" aria-hidden="true">
             {!prefersReducedMotion && (
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-glow opacity-75" />
@@ -376,7 +379,7 @@ function Hero() {
 
         {/* Single H1 hierarchy for the entire page */}
         <h1 className="font-display text-center">
-          <span className="hero-title-line block pb-1 text-[2.2rem] sm:text-5xl md:text-6xl xl:text-[4.5rem] font-bold leading-[1.08] tracking-[-0.03em] text-transparent bg-clip-text bg-gradient-to-b from-white via-bone to-emerald-glow/85 drop-shadow-[0_6px_28px_rgba(52,211,153,0.16)]">
+          <span className="hero-title-line block pb-1 text-[2.2rem] sm:text-5xl md:text-6xl xl:text-[4.5rem] font-bold leading-[1.08] tracking-[-0.03em] text-transparent bg-clip-text bg-gradient-to-b from-white via-bone to-emerald-glow/85">
             {profile.name}
           </span>
           <span className="sr-only">
@@ -453,26 +456,6 @@ function Hero() {
         />
       </a>
     </section>
-  );
-}
-
-function FloatingBlock({ size = 44 }) {
-  return (
-    <div
-      className="hero-block relative animate-float pointer-events-none"
-      style={{
-        width: size,
-        height: size,
-        background: "#5D8A3A",
-        boxShadow: `0 0 0 2px #000, ${Math.round(size * 0.16)}px ${Math.round(size * 0.16)}px 0 0 rgba(0,0,0,0.5), 0 0 22px -4px rgba(52,211,153,0.32)`,
-        imageRendering: "pixelated",
-      }}
-    >
-      <div
-        className="absolute bottom-0 left-0 right-0"
-        style={{ height: "32%", background: "#8B5A2B", boxShadow: "0 -2px 0 0 #000" }}
-      />
-    </div>
   );
 }
 

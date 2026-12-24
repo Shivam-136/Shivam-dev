@@ -7,10 +7,11 @@ import CursorAura from "./components/CursorAura";
 import Navbar from "./components/Navbar";
 import Hero from "./components/Hero";
 import GlobalClickSound from "./components/GlobalClickSound";
+import AmbientFallback from "./components/AmbientFallback";
 import useSmoothScroll from "./hooks/useSmoothScroll";
+import { getGpuTier, runAfterLoadIdle } from "./utils/gpuTier";
 
-// Lazy-load below-the-fold sections, interactive overlays, and 3D ambient canvas
-// so the critical initial bundle stays small and fast on mobile and low-end CPUs.
+// Lazy-load below-the-fold sections, interactive overlays, and desktop WebGL scene
 const loadAbout = () => import("./components/About");
 const loadProjects = () => import("./components/Projects");
 const loadSkills = () => import("./components/Skills");
@@ -50,7 +51,7 @@ const SECTION_FALLBACK_CONTACT = (
 
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
-  const [canLoad3D, setCanLoad3D] = useState(false);
+  const [ambientMode, setAmbientMode] = useState("none"); // none | fallback | medium | high
   const [isNotFound, setIsNotFound] = useState(false);
 
   useSmoothScroll();
@@ -78,18 +79,23 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  // Prefetch below-the-fold chunks right after first paint (or immediately for hash links)
-  // so scrolling and anchor navigation feel instantaneous while initial load stays lean.
+  // Defer below-the-fold prefetch until after load/idle (or immediately on hash link / interaction)
+  // so Hero hydration, fonts, and LCP finish uncontested.
   useEffect(() => {
     if (isNotFound) return;
 
+    let started = false;
     const prefetch = () => {
+      if (started) return;
+      started = true;
       loadAbout();
       loadProjects();
       loadSkills();
       loadTimeline();
       loadContact();
       loadFooter();
+      window.removeEventListener("scroll", prefetch);
+      window.removeEventListener("pointerdown", prefetch);
     };
 
     if (window.location.hash) {
@@ -97,33 +103,50 @@ export default function App() {
       return;
     }
 
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(prefetch, { timeout: 1200 });
-      return () => window.cancelIdleCallback(id);
-    }
+    window.addEventListener("scroll", prefetch, { passive: true, once: true });
+    window.addEventListener("pointerdown", prefetch, { passive: true, once: true });
+    const cancel = runAfterLoadIdle(prefetch, 600, 1500);
 
-    const timer = setTimeout(prefetch, 200);
-    return () => clearTimeout(timer);
+    return () => {
+      cancel();
+      window.removeEventListener("scroll", prefetch);
+      window.removeEventListener("pointerdown", prefetch);
+    };
   }, [isNotFound]);
 
-  // Lazy-load Three.js ambient background during idle time on desktop without reduced-motion
+  // Evaluate GPU tier only after page load + LCP settle window.
+  // Low-end/software GPUs receive the lightweight CSS ambient field without downloading Three.js.
   useEffect(() => {
-    const isMobile = window.innerWidth < 768;
-    const reducedMotion = window.matchMedia(
-      "(prefers-reduced-motion: reduce)"
-    ).matches;
+    if (isNotFound) return;
 
-    if (isMobile || reducedMotion) return;
+    const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const mqDesktop = window.matchMedia("(min-width: 768px)");
 
-    const mount = () => setCanLoad3D(true);
-    if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(mount, { timeout: 1500 });
-      return () => window.cancelIdleCallback(id);
-    }
+    const applyTier = () => {
+      if (mqReduced.matches || !mqDesktop.matches) {
+        setAmbientMode("none");
+        return;
+      }
+      const { tier } = getGpuTier();
+      if (tier === "high" || tier === "medium") {
+        setAmbientMode(tier);
+      } else if (tier === "low") {
+        setAmbientMode("fallback");
+      } else {
+        setAmbientMode("none");
+      }
+    };
 
-    const timer = setTimeout(mount, 500);
-    return () => clearTimeout(timer);
-  }, []);
+    const cancel = runAfterLoadIdle(applyTier, 1200, 2200);
+    mqReduced.addEventListener("change", applyTier);
+    mqDesktop.addEventListener("change", applyTier);
+
+    return () => {
+      cancel();
+      mqReduced.removeEventListener("change", applyTier);
+      mqDesktop.removeEventListener("change", applyTier);
+    };
+  }, [isNotFound]);
 
   if (isNotFound) {
     return (
@@ -135,9 +158,10 @@ export default function App() {
 
   return (
     <>
-      {canLoad3D && (
-        <Suspense fallback={null}>
-          <ThreeAmbientBackground />
+      {ambientMode === "fallback" && <AmbientFallback />}
+      {(ambientMode === "high" || ambientMode === "medium") && (
+        <Suspense fallback={<AmbientFallback />}>
+          <ThreeAmbientBackground tier={ambientMode} />
         </Suspense>
       )}
 

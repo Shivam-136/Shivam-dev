@@ -22,7 +22,7 @@ function MiniVoxel3D({
   spin = "normal",
 }) {
   const ref = useRef(null);
-  const [inView, setInView] = useState(true);
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
@@ -30,7 +30,7 @@ function MiniVoxel3D({
 
     const io = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
-      { rootMargin: "100px" }
+      { rootMargin: "0px" }
     );
     io.observe(el);
     return () => io.disconnect();

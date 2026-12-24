@@ -149,10 +149,10 @@ function Navbar({ onOpenPalette }) {
 
       <nav
         aria-label="Main Navigation"
-        className={`max-w-6xl flex items-center justify-between px-4 sm:px-6 transition-[margin,padding,background-color,border-color,box-shadow,border-radius] duration-300 ease-out ${
+        className={`max-w-6xl mx-3 sm:mx-4 lg:mx-auto mt-2 py-2.5 rounded-2xl flex items-center justify-between px-4 sm:px-6 border transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out ${
           scrolled
-            ? "mx-3 sm:mx-4 lg:mx-auto mt-2.5 py-2.5 rounded-2xl bg-[#0D1410]/85 backdrop-blur-md border border-emerald-glow/20 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(236,243,236,0.08)]"
-            : "mx-auto py-3.5 border border-transparent"
+            ? "bg-[#0D1410]/90 backdrop-blur-md border-emerald-glow/20 shadow-[0_12px_40px_-14px_rgba(0,0,0,0.8),inset_0_1px_0_0_rgba(236,243,236,0.08)]"
+            : "bg-transparent border-transparent shadow-none translate-y-1"
         }`}
       >
         {/* Brand logo (Semantic span / anchor, not H1 to maintain single H1 hierarchy) */}

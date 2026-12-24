@@ -91,6 +91,7 @@ function CursorAura() {
       mouse.x = e.clientX;
       mouse.y = e.clientY;
       hasMoved = true;
+      start();
     }
 
     function snap(v) {
@@ -135,7 +136,7 @@ function CursorAura() {
     }
 
     function start() {
-      if (!raf && !isPaused && !reducedMq.matches) {
+      if (hasMoved && !raf && !isPaused && !reducedMq.matches) {
         raf = requestAnimationFrame(tick);
       }
     }
@@ -164,8 +165,6 @@ function CursorAura() {
     window.addEventListener("mousemove", onMove, { passive: true });
     document.addEventListener("visibilitychange", onVisibilityChange);
     reducedMq.addEventListener("change", onReducedChange);
-
-    start();
 
     return () => {
       if (raf) cancelAnimationFrame(raf);

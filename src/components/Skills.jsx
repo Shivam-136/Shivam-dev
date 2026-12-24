@@ -55,7 +55,7 @@ function Skills() {
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
-      { rootMargin: "150px" }
+      { rootMargin: "20px" }
     );
     io.observe(el);
     return () => io.disconnect();

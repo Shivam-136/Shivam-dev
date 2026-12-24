@@ -7,7 +7,11 @@ import * as THREE from "three";
  * lighting, subtle contact + projected shadows, smooth frame-rate-independent
  * floating & rotation, and subtle orbiting diamond shards.
  */
-export default function MinecraftBlock3D({ className = "", interactive = true }) {
+export default function MinecraftBlock3D({
+  className = "",
+  interactive = true,
+  tier = "high",
+}) {
   const mountRef = useRef(null);
 
   useEffect(() => {
@@ -15,6 +19,8 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     if (!mount) return;
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const isMedium = tier === "medium";
+    const TARGET_INTERVAL_MS = isMedium ? 33 : 0; // 30 FPS on medium, uncapped 60 FPS on high
 
     const width = mount.clientWidth || 208;
     const height = mount.clientHeight || 208;
@@ -25,16 +31,22 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     camera.lookAt(0, -0.08, 0);
 
     const renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !isMedium,
       alpha: true,
+      stencil: false,
+      preserveDrawingBuffer: false,
       powerPreference: "default",
     });
     renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setPixelRatio(
+      isMedium ? 1 : Math.min(window.devicePixelRatio || 1, 1.25)
+    );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    renderer.shadowMap.enabled = true;
+    // Skip dynamic shadow map rendering on medium GPUs; contact shadow plane remains
+    renderer.shadowMap.enabled = !isMedium;
+    renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     mount.appendChild(renderer.domElement);
 
@@ -47,17 +59,19 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
 
     const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
     keyLight.position.set(4, 6, 4);
-    keyLight.castShadow = true;
-    // 256x256 soft shadow map cuts shadow pass cost by 4x while staying soft
-    keyLight.shadow.mapSize.set(256, 256);
-    keyLight.shadow.camera.near = 1;
-    keyLight.shadow.camera.far = 16;
-    const d = 2.6;
-    keyLight.shadow.camera.left = -d;
-    keyLight.shadow.camera.right = d;
-    keyLight.shadow.camera.top = d;
-    keyLight.shadow.camera.bottom = -d;
-    keyLight.shadow.bias = -0.001;
+    keyLight.castShadow = !isMedium;
+    // 256x256 soft shadow map updated at half frame rate cuts shadow cost cleanly
+    if (!isMedium) {
+      keyLight.shadow.mapSize.set(256, 256);
+      keyLight.shadow.camera.near = 1;
+      keyLight.shadow.camera.far = 16;
+      const d = 2.6;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.001;
+    }
     scene.add(keyLight);
 
     const rimLight = new THREE.PointLight(0x34d399, 2.2, 10, 1.5);
@@ -139,15 +153,12 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
 
     const orbitShards = reduced
       ? []
-      : Array.from({ length: 4 }, (_, i) => {
-          const mat = new THREE.MeshStandardMaterial({
+      : Array.from({ length: isMedium ? 2 : 4 }, (_, i) => {
+          // Tiny 8px shards use MeshBasicMaterial to avoid 4 extra PBR shader passes
+          const mat = new THREE.MeshBasicMaterial({
             color: shardPalette[i % shardPalette.length],
-            emissive: 0x34d399,
-            emissiveIntensity: 0.35,
-            roughness: 0.3,
-            metalness: 0.2,
             transparent: true,
-            opacity: 0.72,
+            opacity: 0.78,
           });
           const mesh = new THREE.Mesh(shardGeo, mat);
           mesh.add(new THREE.LineSegments(shardEdgesGeo, shardEdgeMat));
@@ -231,6 +242,8 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     let isInView = true;
     let contextLost = false;
     let lastTime = 0;
+    let lastRenderMs = 0;
+    let shadowTick = 0;
     const clock = new THREE.Clock();
 
     function stopLoop() {
@@ -243,12 +256,18 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
     function startLoop() {
       if (reduced || frameId || isHidden || !isInView || contextLost) return;
       lastTime = clock.getElapsedTime();
+      lastRenderMs = 0;
       frameId = requestAnimationFrame(animate);
     }
 
-    function animate() {
+    function animate(now) {
       frameId = 0;
       if (isHidden || !isInView || contextLost) return;
+      if (TARGET_INTERVAL_MS && now - lastRenderMs < TARGET_INTERVAL_MS) {
+        frameId = requestAnimationFrame(animate);
+        return;
+      }
+      lastRenderMs = now;
       const t = clock.getElapsedTime();
       const dt = Math.min(Math.max(t - lastTime, 0), 0.05);
       lastTime = t;
@@ -307,6 +326,10 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
         }
       }
 
+      // Update shadow map at half rate on high tier for identical look at 50% shadow cost
+      if (!isMedium && shadowTick++ % 2 === 0) {
+        renderer.shadowMap.needsUpdate = true;
+      }
       renderer.render(scene, camera);
       frameId = requestAnimationFrame(animate);
     }
@@ -341,7 +364,7 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
           if (isInView) startLoop();
           else stopLoop();
         },
-        { rootMargin: "120px" }
+        { rootMargin: "0px" }
       );
       io.observe(mount);
     }
@@ -408,7 +431,7 @@ export default function MinecraftBlock3D({ className = "", interactive = true })
         mount.removeChild(renderer.domElement);
       }
     };
-  }, [interactive]);
+  }, [interactive, tier]);
 
   return (
     <div

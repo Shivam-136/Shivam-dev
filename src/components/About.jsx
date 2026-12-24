@@ -41,7 +41,7 @@ function About() {
     if (!el || typeof IntersectionObserver === "undefined") return;
     const io = new IntersectionObserver(
       ([entry]) => setInView(entry.isIntersecting),
-      { rootMargin: "120px" }
+      { rootMargin: "0px" }
     );
     io.observe(el);
     return () => io.disconnect();

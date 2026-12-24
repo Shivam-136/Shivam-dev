@@ -300,8 +300,119 @@ h4 {
 [data-inview="false"] .marquee-track,
 [data-inview="false"] .about-id-border::before,
 [data-inview="false"] .voxel-bob,
-[data-inview="false"] .voxel-cube {
+[data-inview="false"] .voxel-cube,
+[data-inview="false"] .grass-fallback-bob,
+[data-inview="false"] .grass-fallback-cube,
+[data-paused="true"] .ambient-fallback-cube {
   animation-play-state: paused !important;
+}
+
+/* ---------- Lightweight CSS Ambient Fallback (low-end / software WebGL) ---------- */
+.ambient-fallback-cube {
+  border-radius: 1px;
+  transform: translate3d(0, 0, 0) rotate(var(--cube-rot, 15deg));
+  animation: ambient-drift ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes ambient-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(var(--cube-rot, 15deg));
+  }
+  50% {
+    transform: translate3d(0, -18px, 0) rotate(calc(var(--cube-rot, 15deg) + 16deg));
+  }
+}
+
+/* ---------- Lightweight CSS 3D Minecraft Grass Block Fallback ---------- */
+.grass-fallback-scene {
+  contain: layout style;
+}
+
+.grass-fallback-bob {
+  transform-style: preserve-3d;
+  animation: voxel-bob 4.8s ease-in-out infinite;
+  will-change: transform;
+}
+
+.grass-fallback-cube {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(-20deg) rotateY(32deg);
+  animation: grass-cube-spin 16s linear infinite;
+  will-change: transform;
+}
+
+.grass-face {
+  position: absolute;
+  inset: 0;
+  border: 2px solid #050806;
+  box-sizing: border-box;
+  image-rendering: pixelated;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.grass-top {
+  background-color: #5D8A3A;
+  background-image:
+    linear-gradient(90deg, rgba(104, 155, 66, 0.55) 25%, transparent 25%, transparent 50%, rgba(71, 116, 45, 0.55) 50%, rgba(71, 116, 45, 0.55) 75%, transparent 75%),
+    linear-gradient(0deg, rgba(79, 127, 50, 0.55) 25%, transparent 25%, transparent 50%, rgba(104, 155, 66, 0.4) 50%, rgba(104, 155, 66, 0.4) 75%, transparent 75%);
+  background-size: 25% 25%;
+}
+
+.grass-bottom {
+  background-color: #734922;
+  background-image:
+    linear-gradient(90deg, rgba(139, 90, 43, 0.6) 25%, transparent 25%, transparent 50%, rgba(106, 66, 31, 0.6) 50%, rgba(106, 66, 31, 0.6) 75%, transparent 75%),
+    linear-gradient(0deg, rgba(148, 98, 51, 0.5) 25%, transparent 25%, transparent 50%, rgba(106, 66, 31, 0.5) 50%, rgba(106, 66, 31, 0.5) 75%, transparent 75%);
+  background-size: 25% 25%;
+}
+
+.grass-side {
+  background-color: #8B5A2B;
+  background-image:
+    linear-gradient(
+      to bottom,
+      #5D8A3A 0%,
+      #5D8A3A 24%,
+      #47742D 24%,
+      #47742D 32%,
+      transparent 32%
+    ),
+    linear-gradient(
+      90deg,
+      rgba(106, 66, 31, 0.55) 25%,
+      transparent 25%,
+      transparent 50%,
+      rgba(148, 98, 51, 0.45) 50%,
+      rgba(148, 98, 51, 0.45) 75%,
+      transparent 75%
+    ),
+    linear-gradient(
+      0deg,
+      rgba(115, 73, 34, 0.55) 25%,
+      transparent 25%,
+      transparent 50%,
+      rgba(106, 66, 31, 0.45) 50%,
+      rgba(106, 66, 31, 0.45) 75%,
+      transparent 75%
+    );
+  background-size: 100% 100%, 25% 25%, 25% 25%;
+  box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.14);
+}
+
+@keyframes grass-cube-spin {
+  from { transform: rotateX(-20deg) rotateY(0deg); }
+  to   { transform: rotateX(-20deg) rotateY(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ambient-fallback-cube,
+  .grass-fallback-bob,
+  .grass-fallback-cube {
+    animation: none !important;
+  }
 }
 
 /* ---------- Pure CSS 3D Voxel Cube (zero WebGL / zero Three.js overhead) ---------- */
@@ -320,7 +431,6 @@ h4 {
   height: 28px;
   transform-style: preserve-3d;
   animation: voxel-bob 5.6s ease-in-out infinite;
-  will-change: transform;
 }
 
 .voxel-cube {
@@ -330,14 +440,14 @@ h4 {
   transform-style: preserve-3d;
   transform: rotateX(-24deg) rotateY(32deg);
   animation: voxel-spin var(--voxel-spin-duration, 10s) linear infinite;
-  will-change: transform;
 }
 
 .voxel-face {
   position: absolute;
   inset: 0;
   border: 1.5px solid #000;
-  backface-visibility: visible;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   box-sizing: border-box;
 }
 
