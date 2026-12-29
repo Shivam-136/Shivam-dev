@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 
 /**
@@ -13,6 +13,7 @@ export default function MinecraftBlock3D({
   tier = "high",
 }) {
   const mountRef = useRef(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     const mount = mountRef.current;
@@ -20,7 +21,7 @@ export default function MinecraftBlock3D({
 
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const isMedium = tier === "medium";
-    const TARGET_INTERVAL_MS = isMedium ? 33 : 0; // 30 FPS on medium, uncapped 60 FPS on high
+    const TARGET_INTERVAL_MS = isMedium ? 33 : 0; // 30 FPS on medium/mobile, 60 FPS on high
 
     const width = mount.clientWidth || 208;
     const height = mount.clientHeight || 208;
@@ -30,21 +31,28 @@ export default function MinecraftBlock3D({
     camera.position.set(2.8, 2.1, 3.6);
     camera.lookAt(0, -0.08, 0);
 
-    const renderer = new THREE.WebGLRenderer({
-      antialias: !isMedium,
-      alpha: true,
-      stencil: false,
-      preserveDrawingBuffer: false,
-      powerPreference: "default",
-    });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        stencil: false,
+        preserveDrawingBuffer: false,
+        powerPreference: "default",
+      });
+    } catch {
+      return;
+    }
     renderer.setSize(width, height);
     renderer.setPixelRatio(
-      isMedium ? 1 : Math.min(window.devicePixelRatio || 1, 1.25)
+      isMedium
+        ? Math.min(window.devicePixelRatio || 1, 1.5)
+        : Math.min(window.devicePixelRatio || 1, 1.25)
     );
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.08;
-    // Skip dynamic shadow map rendering on medium GPUs; contact shadow plane remains
+    // Skip dynamic shadow map rendering on medium/mobile GPUs; contact shadow plane remains
     renderer.shadowMap.enabled = !isMedium;
     renderer.shadowMap.autoUpdate = false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -153,7 +161,7 @@ export default function MinecraftBlock3D({
 
     const orbitShards = reduced
       ? []
-      : Array.from({ length: isMedium ? 2 : 4 }, (_, i) => {
+      : Array.from({ length: 4 }, (_, i) => {
           // Tiny 8px shards use MeshBasicMaterial to avoid 4 extra PBR shader passes
           const mat = new THREE.MeshBasicMaterial({
             color: shardPalette[i % shardPalette.length],
@@ -232,10 +240,12 @@ export default function MinecraftBlock3D({
     let curRotYOffset = 0;
     cube.rotation.set(curRotX, baseRotY, 0);
 
-    // Render single crisp static frame for prefers-reduced-motion
-    if (reduced) {
-      renderer.render(scene, camera);
+    // Render initial frame synchronously before fading in so no blank canvas flashes
+    if (!isMedium) {
+      renderer.shadowMap.needsUpdate = true;
     }
+    renderer.render(scene, camera);
+    setReady(true);
 
     let frameId = 0;
     let isHidden = document.hidden;
@@ -436,8 +446,11 @@ export default function MinecraftBlock3D({
   return (
     <div
       ref={mountRef}
-      className={className}
-      style={interactive ? { cursor: "pointer" } : undefined}
+      className={`${className} transition-opacity duration-300 ease-out`}
+      style={{
+        opacity: ready ? 1 : 0,
+        cursor: interactive ? "pointer" : undefined,
+      }}
       title={interactive ? "Click to mine" : undefined}
       aria-hidden="true"
     />

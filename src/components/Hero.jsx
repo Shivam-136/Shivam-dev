@@ -4,10 +4,10 @@ import { profile, resumeAvailable } from "../data/profile";
 import { FiDownload, FiArrowRight } from "react-icons/fi";
 import { smoothScrollTo } from "../utils/scroll";
 import { downloadResume } from "../utils/downloadResume";
-import { getGpuTier, runAfterLoadIdle } from "../utils/gpuTier";
-import GrassBlockFallback from "./GrassBlockFallback";
+import { getGpuTier } from "../utils/gpuTier";
 
-const MinecraftBlock3D = lazy(() => import("./MinecraftBlock3D"));
+const loadMinecraftBlock3D = () => import("./MinecraftBlock3D");
+const MinecraftBlock3D = lazy(loadMinecraftBlock3D);
 
 const ROLES = [
   "Full Stack Developer",
@@ -84,7 +84,7 @@ function Hero() {
   const heroRef = useRef(null);
   const layersRef = useRef([]);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-  const [blockTier, setBlockTier] = useState("fallback"); // fallback | medium | high
+  const [blockTier, setBlockTier] = useState(null); // null | "medium" | "high"
   const [inView, setInView] = useState(true);
 
   // Track whether Hero is in the viewport to pause decorative animations & typewriter
@@ -108,34 +108,26 @@ function Hero() {
     return () => mq.removeEventListener("change", sync);
   }, []);
 
-  // Upgrade the lightweight CSS 3D grass block to interactive Three.js WebGL
-  // only after load + LCP settle and only on capable desktop hardware GPUs.
+  // Preload and mount only the real Three.js MinecraftBlock3D immediately after
+  // mount so there is never a basic placeholder cube flash or artificial delay.
   useEffect(() => {
     const mqDesktop = window.matchMedia("(min-width: 768px)");
     const mqReduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let cancelPending = () => {};
 
     const evaluate = () => {
-      cancelPending();
+      loadMinecraftBlock3D();
       if (!mqDesktop.matches || mqReduced.matches) {
-        setBlockTier("fallback");
+        setBlockTier("medium");
         return;
       }
-      cancelPending = runAfterLoadIdle(() => {
-        const { tier } = getGpuTier();
-        if (tier === "high" || tier === "medium") {
-          setBlockTier(tier);
-        } else {
-          setBlockTier("fallback");
-        }
-      }, 1300, 2400);
+      const { tier } = getGpuTier();
+      setBlockTier(tier === "high" ? "high" : "medium");
     };
 
     evaluate();
     mqDesktop.addEventListener("change", evaluate);
     mqReduced.addEventListener("change", evaluate);
     return () => {
-      cancelPending();
       mqDesktop.removeEventListener("change", evaluate);
       mqReduced.removeEventListener("change", evaluate);
     };
@@ -339,28 +331,10 @@ function Hero() {
           data-depth="0.35"
           className="w-full h-full flex items-center justify-center will-change-transform"
         >
-          {blockTier === "high" || blockTier === "medium" ? (
-            <Suspense
-              fallback={
-                <div className="hidden md:flex items-center justify-center w-full h-full">
-                  <GrassBlockFallback size={84} interactive />
-                </div>
-              }
-            >
+          {blockTier && (
+            <Suspense fallback={null}>
               <MinecraftBlock3D tier={blockTier} className="w-full h-full" />
             </Suspense>
-          ) : (
-            <>
-              <span className="md:hidden">
-                <GrassBlockFallback size={40} />
-              </span>
-              <span className="hidden md:flex lg:hidden items-center justify-center">
-                <GrassBlockFallback size={64} />
-              </span>
-              <span className="hidden lg:flex items-center justify-center">
-                <GrassBlockFallback size={96} interactive />
-              </span>
-            </>
           )}
         </div>
       </div>
