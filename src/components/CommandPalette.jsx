@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { navLinks, profile } from "../data/profile";
-import { smoothScrollTo } from "../utils/scroll";
+import { navigateTo } from "../utils/router";
 
 const commands = [
-  ...navLinks.map((l) => ({ label: `Go to ${l.label}`, action: () => smoothScrollTo(l.href) })),
+  ...navLinks.map((l) => ({ label: `Go to ${l.label}`, action: () => navigateTo(l.href) })),
+  { label: "View All Projects", action: () => navigateTo("/projects") },
   { label: "Open GitHub", action: () => window.open(profile.github, "_blank") },
   { label: "Open LinkedIn", action: () => window.open(profile.linkedin, "_blank") },
   { label: "Download Resume", action: () => window.open(profile.resumeUrl, "_blank") },

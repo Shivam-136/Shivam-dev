@@ -10,14 +10,17 @@ import GlobalClickSound from "./components/GlobalClickSound";
 import AmbientFallback from "./components/AmbientFallback";
 import useSmoothScroll from "./hooks/useSmoothScroll";
 import { getGpuTier, runAfterLoadIdle } from "./utils/gpuTier";
+import { getCurrentPath, subscribeRouteChange } from "./utils/router";
+import { SITE_CONFIG } from "./config/site";
 
-// Lazy-load below-the-fold sections, interactive overlays, and desktop WebGL scene
+// Lazy-load below-the-fold sections, dedicated pages, overlays, and desktop WebGL scene
 const loadAbout = () => import("./components/About");
 const loadProjects = () => import("./components/Projects");
 const loadSkills = () => import("./components/Skills");
 const loadTimeline = () => import("./components/Timeline");
 const loadContact = () => import("./components/Contact");
 const loadFooter = () => import("./components/Footer");
+const loadProjectsPage = () => import("./pages/ProjectsPage");
 
 const About = lazy(loadAbout);
 const Projects = lazy(loadProjects);
@@ -25,6 +28,7 @@ const Skills = lazy(loadSkills);
 const Timeline = lazy(loadTimeline);
 const Contact = lazy(loadContact);
 const Footer = lazy(loadFooter);
+const ProjectsPage = lazy(loadProjectsPage);
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const NotFound = lazy(() => import("./components/NotFound"));
 const ThreeAmbientBackground = lazy(() =>
@@ -37,7 +41,7 @@ const SECTION_FALLBACK_ABOUT = (
   <section id="about" aria-hidden="true" className="min-h-[680px] bg-obsidian/95" />
 );
 const SECTION_FALLBACK_PROJECTS = (
-  <section id="projects" aria-hidden="true" className="min-h-[560px] bg-obsidian/90" />
+  <section id="projects" aria-hidden="true" className="min-h-[520px] bg-obsidian/90" />
 );
 const SECTION_FALLBACK_SKILLS = (
   <section id="skills" aria-hidden="true" className="min-h-[600px] bg-obsidian/95" />
@@ -52,20 +56,35 @@ const SECTION_FALLBACK_CONTACT = (
 export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [ambientMode, setAmbientMode] = useState("none"); // none | fallback | medium | high
-  const [isNotFound, setIsNotFound] = useState(false);
+  const [routePath, setRoutePath] = useState(() => getCurrentPath());
 
   useSmoothScroll();
 
   const openPalette = useCallback(() => setPaletteOpen(true), []);
   const closePalette = useCallback(() => setPaletteOpen(false), []);
 
-  // 404 client route check
+  const isHome = routePath === "/";
+  const isProjectsRoute = routePath === "/projects";
+  const isNotFound = !isHome && !isProjectsRoute;
+
+  // Keep client route & document title in sync with History API
   useEffect(() => {
-    const path = window.location.pathname;
-    if (path && path !== "/" && path !== "/index.html") {
-      setIsNotFound(true);
-    }
-  }, []);
+    const syncTitle = (path) => {
+      if (path === "/projects") {
+        document.title = `Projects — ${SITE_CONFIG.name}`;
+      } else if (path === "/") {
+        document.title = SITE_CONFIG.title;
+      } else {
+        document.title = `404 — ${SITE_CONFIG.name}`;
+      }
+    };
+
+    syncTitle(routePath);
+    return subscribeRouteChange(({ path }) => {
+      setRoutePath(path);
+      syncTitle(path);
+    });
+  }, [routePath]);
 
   // Keyboard shortcut for palette
   useEffect(() => {
@@ -82,7 +101,7 @@ export default function App() {
   // Defer below-the-fold prefetch until after load/idle (or immediately on hash link / interaction)
   // so Hero hydration, fonts, and LCP finish uncontested.
   useEffect(() => {
-    if (isNotFound) return;
+    if (!isHome) return;
 
     let started = false;
     const prefetch = () => {
@@ -94,6 +113,7 @@ export default function App() {
       loadTimeline();
       loadContact();
       loadFooter();
+      loadProjectsPage();
       window.removeEventListener("scroll", prefetch);
       window.removeEventListener("pointerdown", prefetch);
     };
@@ -112,7 +132,7 @@ export default function App() {
       window.removeEventListener("scroll", prefetch);
       window.removeEventListener("pointerdown", prefetch);
     };
-  }, [isNotFound]);
+  }, [isHome]);
 
   // Evaluate GPU tier only after page load + LCP settle window.
   // Low-end/software GPUs receive the lightweight CSS ambient field without downloading Three.js.
@@ -170,7 +190,7 @@ export default function App() {
 
       <GlobalClickSound />
 
-      <Navbar onOpenPalette={openPalette} />
+      <Navbar onOpenPalette={openPalette} currentPath={routePath} />
 
       {paletteOpen && (
         <Suspense fallback={null}>
@@ -178,28 +198,36 @@ export default function App() {
         </Suspense>
       )}
 
-      {/* Recruiter-ready flow: Hero -> About -> Projects -> Skills -> Experience/Education -> Contact */}
-      <main className="relative z-10">
-        <Hero />
-        <Suspense fallback={SECTION_FALLBACK_ABOUT}>
-          <About />
-        </Suspense>
-        <Suspense fallback={SECTION_FALLBACK_PROJECTS}>
-          <Projects />
-        </Suspense>
-        <Suspense fallback={SECTION_FALLBACK_SKILLS}>
-          <Skills />
-        </Suspense>
-        <Suspense fallback={SECTION_FALLBACK_TIMELINE}>
-          <Timeline />
-        </Suspense>
-        <Suspense fallback={SECTION_FALLBACK_CONTACT}>
-          <Contact />
-        </Suspense>
-      </main>
+      {isProjectsRoute ? (
+        <main className="relative z-10">
+          <Suspense fallback={<div className="min-h-[100svh] bg-obsidian" />}>
+            <ProjectsPage />
+          </Suspense>
+        </main>
+      ) : (
+        /* Recruiter-ready flow: Hero -> About -> Projects -> Skills -> Experience/Education -> Contact */
+        <main className="relative z-10">
+          <Hero />
+          <Suspense fallback={SECTION_FALLBACK_ABOUT}>
+            <About />
+          </Suspense>
+          <Suspense fallback={SECTION_FALLBACK_PROJECTS}>
+            <Projects />
+          </Suspense>
+          <Suspense fallback={SECTION_FALLBACK_SKILLS}>
+            <Skills />
+          </Suspense>
+          <Suspense fallback={SECTION_FALLBACK_TIMELINE}>
+            <Timeline />
+          </Suspense>
+          <Suspense fallback={SECTION_FALLBACK_CONTACT}>
+            <Contact />
+          </Suspense>
+        </main>
+      )}
 
       <Suspense fallback={null}>
-        <Footer className="relative z-10" />
+        <Footer className="relative z-10" currentPath={routePath} />
       </Suspense>
     </>
   );

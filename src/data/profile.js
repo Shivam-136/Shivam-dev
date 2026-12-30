@@ -1,11 +1,11 @@
 import { SITE_CONFIG } from "../config/site";
+import {
+  showPlaceholders,
+  projects,
+  featuredProjects,
+} from "./projects";
 
-/**
- * Flag to show or hide cards/sections with [ADD ...] placeholders.
- * Set to false for production deployments so nothing unfinished renders.
- * Set to true when you want to view placeholder reminders while editing.
- */
-export const showPlaceholders = false;
+export { showPlaceholders, projects, featuredProjects };
 
 // Check if resume.pdf is available for download
 export const resumeAvailable = true;
@@ -28,88 +28,6 @@ const rawProfile = {
   instagram: SITE_CONFIG.instagram,
   resumeUrl: SITE_CONFIG.resumeUrl,
 };
-
-const rawProjects = [
-  {
-    id: "nexa",
-    title: "Nexa AI Voice Assistant",
-    categories: ["fullstack", "backend", "ai"],
-    problemStatement:
-      "Traditional web applications lack hands-free accessibility and natural conversational voice feedback.",
-    role: "Full Stack Developer",
-    tech: ["React", "Node.js", "Express", "MongoDB", "Tailwind CSS", "GSAP"],
-    features: [
-      "Real-time speech recognition with conversational AI responses",
-      "Hands-free voice accessibility and natural feedback",
-      "Secure JWT authentication",
-      "Interactive audio visualization",
-    ],
-    keyResult: showPlaceholders
-      ? "Engineered real-time speech recognition with conversational AI responses and secure authentication [ADD REAL RESULT HERE: e.g. tested with 200+ speech queries, sub-1.2s round-trip response]."
-      : "Engineered real-time speech recognition with conversational AI responses, secure JWT authentication, and interactive audio visualization.",
-    live: "https://nexa-voice-assistant-by-shivam.vercel.app/",
-    repo: "https://github.com/Shivam-136",
-    screenshot: "/projects/nexa.webp",
-    featured: true,
-  },
-  {
-    id: "soundscapes",
-    title: "Soundscapes Audio Platform",
-    categories: ["frontend"],
-    problemStatement:
-      "Creators and remote workers need a lightweight, responsive audio studio to mix ambient rooms and stream custom audio live.",
-    role: "Frontend Engineer",
-    tech: ["HTML5", "CSS3", "JavaScript", "Web Audio API"],
-    features: [
-      "Interactive soundboard and multi-channel room mixer",
-      "Zero-dependency low-latency audio playback using Web Audio API",
-      "Lightweight, responsive browser-based audio studio",
-    ],
-    keyResult: showPlaceholders
-      ? "Engineered an interactive soundboard and room mixer with zero-dependency low-latency audio playback [ADD REAL RESULT HERE: e.g. sub-50ms playback latency across 12 simultaneous audio tracks]."
-      : "Engineered an interactive soundboard and multi-channel room mixer with zero-dependency low-latency audio playback.",
-    live: "https://soundscape-landing-page-navy.vercel.app/",
-    repo: "https://github.com/Shivam-136/soundscape-landing-page",
-    screenshot: "/projects/soundscapes.webp",
-    featured: true,
-  },
-  {
-    id: "sketchflow",
-    title: "SketchFlow",
-    categories: ["fullstack", "backend"],
-    problemStatement:
-      "Modern teams and creators need an intuitive digital workspace for real-time visual collaboration, ideation, and flexible freehand drawing.",
-    role: "Full Stack Developer",
-    tech: ["React", "HTML5 Canvas", "Node.js", "Express", "Tailwind CSS", "WebSockets"],
-    features: [
-      "Interactive HTML5 Canvas with smooth stroke rendering",
-      "Responsive freehand drawing and ideation tools",
-      "Real-time visual collaboration powered by WebSockets",
-    ],
-    keyResult:
-      "Engineered an interactive digital canvas with smooth stroke rendering, responsive drawing tools, and real-time collaboration features.",
-    live: "https://sketchflow-by-shivam.vercel.app/",
-    repo: "",
-    screenshot: "/projects/sketchflow.webp",
-    featured: true,
-  },
-  {
-    id: "project-four",
-    title: "[ADD PROJECT 4 TITLE: e.g., DevTask SaaS / Full Stack MERN App]",
-    categories: ["fullstack", "backend"],
-    problemStatement:
-      "[ADD ONE-LINE PROBLEM STATEMENT: e.g., Developers and teams struggle to manage sprint tasks across distributed workspaces.]",
-    role: "Full Stack Developer",
-    tech: ["React", "Node.js", "MongoDB", "Express", "Tailwind CSS"],
-    features: [],
-    keyResult:
-      "[ADD REAL RESULT HERE: e.g., Built end-to-end CRUD with JWT auth, reducing task update sync latency by 40%].",
-    live: "",
-    repo: "https://github.com/Shivam-136",
-    screenshot: "/projects/placeholder.webp",
-    isPlaceholder: true,
-  },
-];
 
 export const skillCategories = [
   {
@@ -265,12 +183,6 @@ function hasPlaceholder(str) {
 
 // Exported filtered data honoring showPlaceholders
 export const profile = rawProfile;
-
-export const projects = showPlaceholders
-  ? rawProjects
-  : rawProjects.filter(
-      (p) => !p.isPlaceholder && !hasPlaceholder(p.title) && !hasPlaceholder(p.problemStatement)
-    );
 
 export const experienceEducation = showPlaceholders
   ? rawExperienceEducation

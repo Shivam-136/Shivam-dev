@@ -1,7 +1,7 @@
 import { memo } from "react";
 import { navLinks, profile } from "../data/profile";
 import { FiArrowUp, FiGithub, FiLinkedin, FiMail } from "react-icons/fi";
-import { smoothScrollTo } from "../utils/scroll";
+import { navigateTo } from "../utils/router";
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -13,7 +13,8 @@ function scrollToTop() {
   }
 }
 
-function Footer({ className = "" }) {
+function Footer({ className = "", currentPath = "/" }) {
+  const isProjectsPage = currentPath === "/projects";
   return (
     <footer
       className={`relative border-t border-obsidian-line bg-obsidian pt-12 pb-9 px-5 sm:px-6 overflow-x-clip ${className}`}
@@ -45,10 +46,12 @@ function Footer({ className = "" }) {
           {/* Developer Information */}
           <div className="flex flex-col items-center lg:items-start">
             <a
-              href="#hero"
+              href="/"
               onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                 e.preventDefault();
-                scrollToTop();
+                if (isProjectsPage) navigateTo("/");
+                else scrollToTop();
               }}
               data-cursor-hover
               className="group inline-flex items-center gap-2 font-display text-xl sm:text-[1.35rem] font-bold tracking-tight text-bone hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded px-1"
@@ -73,10 +76,12 @@ function Footer({ className = "" }) {
               {navLinks.map((link) => (
                 <li key={link.href}>
                   <a
-                    href={link.href}
+                    href={isProjectsPage && link.href === "#projects" ? "/projects" : `/${link.href}`}
                     onClick={(e) => {
+                      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
                       e.preventDefault();
-                      smoothScrollTo(link.href);
+                      if (isProjectsPage && link.href === "#projects") navigateTo("/projects");
+                      else navigateTo(link.href);
                     }}
                     data-cursor-hover
                     className="footer-nav-link relative py-1 px-1 hover:text-emerald-glow transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded"

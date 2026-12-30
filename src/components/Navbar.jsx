@@ -2,15 +2,18 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { navLinks, profile } from "../data/profile";
 import { FiCommand, FiVolume2, FiVolumeX, FiMenu, FiX } from "react-icons/fi";
 import { isMuted, toggleMuted, onMuteChange } from "../utils/sound";
-import { smoothScrollTo } from "../utils/scroll";
+import { navigateTo } from "../utils/router";
 
 const SECTION_IDS = ["hero", ...navLinks.map((l) => l.href.replace("#", ""))];
 
-function Navbar({ onOpenPalette }) {
+function Navbar({ onOpenPalette, currentPath = "/" }) {
+  const isProjectsPage = currentPath === "/projects";
   const [scrolled, setScrolled] = useState(false);
   const [muted, setMutedState] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("hero");
+  const [activeSection, setActiveSection] = useState(
+    isProjectsPage ? "projects" : "hero"
+  );
   const progressBarRef = useRef(null);
 
   // GPU-composited scroll progress bar (scaleX) & throttled header state
@@ -72,8 +75,13 @@ function Navbar({ onOpenPalette }) {
     };
   }, []);
 
-  // Active section scroll spy (re-attaches if lazy sections mount later)
+  // Active section scroll spy on home; pin "projects" active on /projects
   useEffect(() => {
+    if (isProjectsPage) {
+      setActiveSection("projects");
+      return;
+    }
+
     const observed = new Set();
     const observer = new IntersectionObserver(
       (entries) => {
@@ -114,7 +122,7 @@ function Navbar({ onOpenPalette }) {
       mo?.disconnect();
       observer.disconnect();
     };
-  }, []);
+  }, [isProjectsPage]);
 
   useEffect(() => {
     setMutedState(isMuted());
@@ -131,10 +139,38 @@ function Navbar({ onOpenPalette }) {
     };
   }, [mobileOpen]);
 
-  const handleMobileLink = useCallback((href) => {
-    setMobileOpen(false);
-    smoothScrollTo(href);
-  }, []);
+  const handleNavClick = useCallback(
+    (e, href) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      if (href === "#hero") {
+        navigateTo("/");
+      } else if (isProjectsPage && href === "#projects") {
+        navigateTo("/projects");
+      } else {
+        navigateTo(href);
+      }
+    },
+    [isProjectsPage]
+  );
+
+  const handleMobileLink = useCallback(
+    (e, href) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) {
+        return;
+      }
+      e.preventDefault();
+      setMobileOpen(false);
+      if (isProjectsPage && href === "#projects") {
+        navigateTo("/projects");
+      } else {
+        navigateTo(href);
+      }
+    },
+    [isProjectsPage]
+  );
 
   return (
     <header className="fixed top-0 inset-x-0 z-50">
@@ -157,11 +193,8 @@ function Navbar({ onOpenPalette }) {
       >
         {/* Brand logo (Semantic span / anchor, not H1 to maintain single H1 hierarchy) */}
         <a
-          href="#hero"
-          onClick={(e) => {
-            e.preventDefault();
-            smoothScrollTo("#hero");
-          }}
+          href="/"
+          onClick={(e) => handleNavClick(e, "#hero")}
           data-cursor-hover
           className="group flex items-center gap-1.5 font-bold tracking-tight text-base sm:text-lg whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow rounded-md px-1"
         >
@@ -179,11 +212,8 @@ function Navbar({ onOpenPalette }) {
             return (
               <li key={l.href}>
                 <a
-                  href={l.href}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    smoothScrollTo(l.href);
-                  }}
+                  href={isProjectsPage && l.href === "#projects" ? "/projects" : `/${l.href}`}
+                  onClick={(e) => handleNavClick(e, l.href)}
                   data-cursor-hover
                   className={`relative px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-glow ${
                     isActive
@@ -272,11 +302,8 @@ function Navbar({ onOpenPalette }) {
               return (
                 <a
                   key={l.href}
-                  href={l.href}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    handleMobileLink(l.href);
-                  }}
+                  href={isProjectsPage && l.href === "#projects" ? "/projects" : `/${l.href}`}
+                  onClick={(e) => handleMobileLink(e, l.href)}
                   data-cursor-hover
                   className={`flex items-center justify-between px-3.5 py-3 rounded-xl text-base transition-colors ${
                     isActive
